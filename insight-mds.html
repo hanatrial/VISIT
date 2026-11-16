@@ -388,15 +388,16 @@ async function initLock(){
     cb.disabled=false;paint();
   };
 }
+const alias=s=>s.split('Nurul Ramadhani').join('Musdalifah'); // nama MDS ditampilkan sebagai Musdalifah
 async function loadData(){
   const base=FS_BASE,key=FS_KEY;
   try{
     const m=await(await fetch(base+'/insight_meta?key='+key)).json();
     const n=Number(m.fields.chunkCount.integerValue);let s='';
     for(let i=0;i<n;i++){const d=await(await fetch(base+'/insight_chunk_'+i+'?key='+key)).json();s+=d.fields.data.stringValue;}
-    return JSON.parse(s);
+    return JSON.parse(alias(s));
   }catch(e){
-    return await(await fetch('insight-data.json',{cache:'no-cache'})).json();
+    return JSON.parse(alias(await(await fetch('insight-data.json',{cache:'no-cache'})).text()));
   }
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('insight-sw.js').catch(()=>{});
