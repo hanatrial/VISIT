@@ -25901,7 +25901,7 @@ function spgIsSinarPlastikTemplate(store){ return /^(sinar plastik 3|surya indah
 function spgSinarPlastikItems(){ return SPG_SINAR_PLASTIK_GROUPS.flatMap(g=>g.items); }
 function spgSinarPlastikGroupOf(name){ const g=SPG_SINAR_PLASTIK_GROUPS.find(g=>g.items.includes(name)); return g?g.label:''; }
 /* Category per item (master item sheet, column "new Status"). Keep in sync with dashboard.js. */
-const SPG_CATS=['HILO','L-MEN','NUTRISARI','TS NON SWT','TS SWT','HILO POLOS','NUTRISARI POLOS','LAINNYA'];
+const SPG_CATS=['HILO','TS NON SWT','TS SWT','L-MEN','NUTRISARI','NUTRISARI POLOS','HILO POLOS','LAINNYA'];
 function spgCategoryOf(nm){
   const u=String(nm).toUpperCase();
   if(u.startsWith('HI LO'))return u.includes('PLS')?'HILO POLOS':'HILO';
