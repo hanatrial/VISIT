@@ -1915,40 +1915,51 @@ function _spgNormRow(v){ return {...v, nama:spgNameAlias(v.nama), store:spgStore
 function _escJs(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");}
 /* One identity per SPG regardless of letter case or stray internal spacing */
 function _spgKey(n){return String(n||'?').trim().replace(/\s+/g,' ').toLowerCase();}
-/* Non-priority items containing "PLS" are split out as NS Polos / Hilo Polos; everything else falls to Item Lainnya */
-function _spgLainBucket(nm){
-  const u=nm.toUpperCase();
-  if(!u.includes('PLS'))return'lain';
-  if(u.startsWith('NS '))return'ns';
-  if(u.startsWith('HI LO'))return'hilo';
-  return'lain';
+/* Report category per item (from the master item sheet, column "new Status") */
+const SPG_CATS=['HILO','HILO POLOS','L-MEN','NUTRISARI','NUTRISARI POLOS','TS NON SWT','TS SWT','LAINNYA'];
+function spgCategoryOf(nm){
+  const u=String(nm).toUpperCase();
+  if(u.startsWith('HI LO'))return u.includes('PLS')?'HILO POLOS':'HILO';
+  if(u.startsWith('NS '))return u.includes('PLS')?'NUTRISARI POLOS':'NUTRISARI';
+  if(u.startsWith('L-MEN'))return'L-MEN';
+  if(u.startsWith('TS '))return /^TS SWT (?!STEVIA)/.test(u)?'TS SWT':'TS NON SWT';
+  return'LAINNYA';
 }
-/* Shared: rows[] -> group-breakdown table rows HTML (priority groups + NS/Hilo Polos split + remainder) */
-function spgGroupRowsHtml(rows,totalOmzet){
-  const prioSet=new Set(SPG_PRIO_GROUPS.flatMap(g=>g.items));
-  const groupTotals=SPG_PRIO_GROUPS.map(g=>{
-    let omzet=0,qty=0;
-    rows.forEach(r=>{
-      Object.entries(r.items||{}).forEach(([nm,{qty:q,omzet:o}])=>{
-        if(g.items.includes(nm)){omzet+=(o||0);qty+=(q||0);}
-      });
-    });
-    return{label:g.label,omzet,qty};
-  });
-  const lain={ns:{omzet:0,qty:0},hilo:{omzet:0,qty:0},lain:{omzet:0,qty:0}};
+/* Shared: rows[] -> category summary table, then item detail table (priority first inside each category) */
+function spgCategoryHtml(rows,totalOmzet,title){
+  const groupOf={};
+  SPG_PRIO_GROUPS.forEach(g=>g.items.forEach(i=>{groupOf[i]=g.label;}));
+  const items={};
   rows.forEach(r=>{
-    Object.entries(r.items||{}).forEach(([nm,{qty:q,omzet:o}])=>{
-      if(prioSet.has(nm))return;
-      const b=lain[_spgLainBucket(nm)];
-      b.omzet+=(o||0);b.qty+=(q||0);
+    Object.entries(r.items||{}).forEach(([nm,{qty,omzet}])=>{
+      if(!items[nm])items[nm]={nm,cat:spgCategoryOf(nm),group:groupOf[nm]||'',qty:0,omzet:0};
+      items[nm].qty+=(qty||0);items[nm].omzet+=(omzet||0);
     });
   });
-  const prioTotal=groupTotals.reduce((s,g)=>s+g.omzet,0);
-  let rowsHtml=groupTotals.map(g=>`<tr><td class="td-main">${g.label}</td><td class="td-mid">${g.qty||'—'}</td><td style="font-weight:700;color:var(--green)">${g.omzet?rp(g.omzet):'—'}</td><td class="td-dim">${totalOmzet?Math.round(g.omzet/totalOmzet*100):0}%</td></tr>`).join('');
-  rowsHtml+=`<tr><td class="td-main">NS Polos</td><td class="td-mid">${lain.ns.qty||'—'}</td><td style="font-weight:700;color:var(--cyan)">${lain.ns.omzet?rp(lain.ns.omzet):'—'}</td><td class="td-dim">${totalOmzet?Math.round(lain.ns.omzet/totalOmzet*100):0}%</td></tr>`;
-  rowsHtml+=`<tr><td class="td-main">Hilo Polos</td><td class="td-mid">${lain.hilo.qty||'—'}</td><td style="font-weight:700;color:var(--cyan)">${lain.hilo.omzet?rp(lain.hilo.omzet):'—'}</td><td class="td-dim">${totalOmzet?Math.round(lain.hilo.omzet/totalOmzet*100):0}%</td></tr>`;
-  rowsHtml+=`<tr style="border-top:1px solid var(--border)"><td class="td-main">Item Lainnya</td><td class="td-mid">${lain.lain.qty||'—'}</td><td style="font-weight:700;color:var(--t2)">${lain.lain.omzet?rp(lain.lain.omzet):'—'}</td><td class="td-dim">${totalOmzet?Math.round(lain.lain.omzet/totalOmzet*100):0}%</td></tr>`;
-  return{rowsHtml,prioTotal};
+  const list=Object.values(items).filter(i=>i.qty||i.omzet);
+  const sum=(a,k)=>a.reduce((s,i)=>s+i[k],0);
+  const money=(v,c)=>`<td style="font-weight:700;color:var(--${c})">${v?rp(v):'—'}</td>`;
+  const pct=v=>`<td class="td-dim">${totalOmzet?Math.round(v/totalOmzet*100):0}%</td>`;
+  const head=t=>`<div style="font-size:12px;font-weight:700;color:var(--t2);margin-bottom:8px">${t} — ${title}</div><div class="panel-shell" style="margin-bottom:20px"><div class="panel-body"><table>`;
+  const summaryRow=(label,a,style)=>{
+    const prio=sum(a.filter(i=>i.group),'omzet'),all=sum(a,'omzet');
+    return`<tr${style}><td class="td-main">${label}</td><td class="td-mid">${sum(a,'qty')||'—'}</td>${money(prio,'violet')}${money(all-prio,'cyan')}${money(all,'green')}${pct(all)}</tr>`;
+  };
+  const cats=SPG_CATS.map(c=>({c,a:list.filter(i=>i.cat===c)})).filter(x=>x.c!=='LAINNYA'||x.a.length);
+  let html=head('Rekap per Kategori');
+  html+='<thead><tr><th>Kategori</th><th>Qty (renceng)</th><th>Omzet Prioritas</th><th>Omzet Non Prioritas</th><th>Total Omzet</th><th>% dari Total</th></tr></thead><tbody>';
+  html+=cats.map(x=>summaryRow(x.c,x.a,'')).join('');
+  html+=summaryRow('TOTAL',list,' style="border-top:2px solid var(--border2)"');
+  html+='</tbody></table></div></div>';
+  html+=head('Detail Item');
+  html+='<thead><tr><th>Item</th><th>Status</th><th>Qty (renceng)</th><th>Omzet</th><th>% dari Total</th></tr></thead><tbody>';
+  html+=list.length?cats.filter(x=>x.a.length).map(x=>{
+    const sorted=[...x.a].sort((a,b)=>(b.group?1:0)-(a.group?1:0)||b.omzet-a.omzet);
+    return`<tr><td colspan="5" style="font-weight:800;color:var(--gold)">${x.c}</td></tr>`
+      +sorted.map(i=>`<tr><td class="td-main">${_escHtml(i.nm)}</td><td class="td-dim">${i.group?'Prioritas · '+i.group:'Non Prioritas'}</td><td class="td-mid">${i.qty||'—'}</td>${money(i.omzet,i.group?'violet':'cyan')}${pct(i.omzet)}</tr>`).join('');
+  }).join(''):'<tr><td colspan="5"><div class="empty-state">Belum ada item terjual.</div></td></tr>';
+  html+='</tbody></table></div></div>';
+  return{html,prioTotal:sum(list.filter(i=>i.group),'omzet')};
 }
 let SPG_REPORT_SEL='', SPG_REPORT_SEARCH='';
 function selectSpgReportName(name){
@@ -2310,7 +2321,7 @@ function renderSpgReport(spgF){
   const storesActive=new Set(rows.map(r=>r.store||'?')).size;
   const areasActive=new Set(rows.map(r=>r.area||'?')).size;
 
-  const{rowsHtml:grpRowsHtml,prioTotal}=spgGroupRowsHtml(rows,totalOmzet);
+  const{html:catHtml,prioTotal}=spgCategoryHtml(rows,totalOmzet,selDisp);
 
   let html='';
   html+=`<div class="bento bento-4" style="margin-bottom:16px">
@@ -2320,6 +2331,7 @@ function renderSpgReport(spgF){
     <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(139,92,246,.9)"></div><div class="kpi-inner"><div class="kpi-glow" style="background:radial-gradient(circle at 100% 0%,var(--violet),transparent 70%)"></div><div class="kpi-label">Omzet Item Prioritas</div><div class="kpi-val sm" style="color:var(--violet)">${prioTotal?rp(prioTotal):'—'}</div><div class="kpi-sub">${totalOmzet?Math.round(prioTotal/totalOmzet*100):0}% dari total omzet</div></div></div>
   </div>`;
 
+  html+=catHtml;
   html+='<div style="font-size:12px;font-weight:700;color:var(--t2);margin-bottom:8px">Omzet Harian — '+selDisp+'</div>';
   html+='<div class="panel-shell" style="margin-bottom:20px"><div class="panel-body">';
   html+='<table><thead><tr><th>Tanggal</th><th>Area</th><th>Toko</th><th>Item</th><th>Total Omzet</th></tr></thead><tbody>';
@@ -2330,11 +2342,6 @@ function renderSpgReport(spgF){
   }).join(''):'<tr><td colspan="5"><div class="empty-state">Belum ada laporan.</div></td></tr>';
   html+='</tbody></table></div></div>';
 
-  html+='<div style="font-size:12px;font-weight:700;color:var(--t2);margin-bottom:8px">Rekap per Grup Item Prioritas — '+selDisp+'</div>';
-  html+='<div class="panel-shell"><div class="panel-body">';
-  html+='<table><thead><tr><th>Grup Item</th><th>Qty (renceng)</th><th>Omzet</th><th>% dari Total</th></tr></thead><tbody>';
-  html+=grpRowsHtml;
-  html+='</tbody></table></div></div>';
 
   detEl.innerHTML=html;
 }
@@ -2386,7 +2393,7 @@ function renderSpgPerStore(spgF){
   const avgOmzet=rows.length?Math.round(totalOmzet/rows.length):0;
   const spgActive=new Set(rows.map(r=>r.nama||'?')).size;
 
-  const{rowsHtml:grpRowsHtml,prioTotal}=spgGroupRowsHtml(rows,totalOmzet);
+  const{html:catHtml,prioTotal}=spgCategoryHtml(rows,totalOmzet,g.label);
 
   let html='';
   html+=`<div class="bento bento-4" style="margin-bottom:16px">
@@ -2396,6 +2403,7 @@ function renderSpgPerStore(spgF){
     <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(139,92,246,.9)"></div><div class="kpi-inner"><div class="kpi-glow" style="background:radial-gradient(circle at 100% 0%,var(--violet),transparent 70%)"></div><div class="kpi-label">Omzet Item Prioritas</div><div class="kpi-val sm" style="color:var(--violet)">${prioTotal?rp(prioTotal):'—'}</div><div class="kpi-sub">${totalOmzet?Math.round(prioTotal/totalOmzet*100):0}% dari total omzet</div></div></div>
   </div>`;
 
+  html+=catHtml;
   html+='<div style="font-size:12px;font-weight:700;color:var(--t2);margin-bottom:8px">Omzet Harian — '+g.label+'</div>';
   html+='<div class="panel-shell" style="margin-bottom:20px"><div class="panel-body">';
   html+='<table><thead><tr><th>Tanggal</th><th>Area</th><th>SPG</th><th>Item</th><th>Total Omzet</th></tr></thead><tbody>';
@@ -2406,11 +2414,6 @@ function renderSpgPerStore(spgF){
   }).join(''):'<tr><td colspan="5"><div class="empty-state">Belum ada laporan.</div></td></tr>';
   html+='</tbody></table></div></div>';
 
-  html+='<div style="font-size:12px;font-weight:700;color:var(--t2);margin-bottom:8px">Rekap per Grup Item Prioritas — '+g.label+'</div>';
-  html+='<div class="panel-shell"><div class="panel-body">';
-  html+='<table><thead><tr><th>Grup Item</th><th>Qty (renceng)</th><th>Omzet</th><th>% dari Total</th></tr></thead><tbody>';
-  html+=grpRowsHtml;
-  html+='</tbody></table></div></div>';
 
   detEl.innerHTML=html;
 }
@@ -4217,7 +4220,7 @@ function exportCSV(){
     // one row per (laporan × item prioritas terjual), so it can be pivoted in Excel.
     const prioGroupOf={};
     SPG_PRIO_GROUPS.forEach(g=>g.items.forEach(i=>{prioGroupOf[i]=g.label;}));
-    csv='Tanggal,Nama SPG,Area,Toko,Grup Item Prioritas,Item,Qty (rncg),Omzet\n';
+    csv='Tanggal,Nama SPG,Area,Toko,Kategori,Grup Item Prioritas,Item,Qty (rncg),Omzet\n';
     const lines=[];
     filteredSpg().forEach(r=>{
       const tgl=r.tanggalJualan||(r.timestamp?r.timestamp.toISOString().slice(0,10):'');
@@ -4226,7 +4229,7 @@ function exportCSV(){
         if(!prioGroupOf[name])return;
         const qty=(v&&v.qty)||0,omzet=(v&&v.omzet)||0;
         if(!qty&&!omzet)return;
-        lines.push([tgl,q(r.nama),q(r.area),q(r.store),q(prioGroupOf[name]),q(name),qty,omzet].join(','));
+        lines.push([tgl,q(r.nama),q(r.area),q(r.store),q(spgCategoryOf(name)),q(prioGroupOf[name]),q(name),qty,omzet].join(','));
       });
     });
     csv+=lines.join('\n');fn='SPG_Item_Prioritas';
