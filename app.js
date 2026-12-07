@@ -26058,9 +26058,9 @@ function shareSpgWhatsApp(){
   const isSuryaIndah=/^surya indah amir$/i.test((SG.store||'').trim());
   const isIndogrosir=/indogrosir/i.test(SG.store)||(spgIsSinarPlastikTemplate(SG.store)&&!isSuryaIndah);
   let text='*REPORT HARIAN SPG*\n';
-  text+='📅 '+tgl+'\n';
-  text+='👤 '+SG.nama+'\n';
-  text+='🏪 '+SG.store+' ('+SG.area+')\n';
+  text+='Tanggal: '+tgl+'\n';
+  text+='SPG: '+SG.nama+'\n';
+  text+='Toko: '+SG.store+' ('+SG.area+')\n';
   text+='─────────────────\n';
   if(isIndogrosir){
     const isAso=SG.area==='Manado'||SG.area==='Gorontalo';
@@ -26128,41 +26128,28 @@ function shareSpgWhatsApp(){
     location.href='https://wa.me/?text='+encodeURIComponent(text);
     return;
   }
+  // format umum: ringkasan per kategori dulu, lalu detail per item. [P] = item prioritas
   const prioSet=new Set(SPG_PRIORITY_ITEMS);
-  const prioEntries=Object.entries(SG.items).filter(([name])=>prioSet.has(name));
-  const lainEntries=Object.entries(SG.items).filter(([name])=>!prioSet.has(name));
-  const prioTotal=prioEntries.reduce((s,[,{omzet}])=>s+omzet,0);
-  const lainTotal=lainEntries.reduce((s,[,{omzet}])=>s+omzet,0);
-  if(prioEntries.length){
-    text+='⭐ *PRIORITAS*\n';
-    prioEntries.forEach(([name,{qty,omzet}])=>{
-      const line=qty+' '+spgQtyUnit(name)+' = Rp '+omzet.toLocaleString('id-ID');
-      if(qty>=5)text+='• *'+name+'*\n   *'+line+'*\n';
-      else text+='• '+name+'\n   '+line+'\n';
+  const rpx=v=>'Rp '+v.toLocaleString('id-ID');
+  const sumOmz=arr=>arr.reduce((s,[,{omzet}])=>s+omzet,0);
+  const entries=Object.entries(SG.items);
+  const cats=SPG_CATS.map(c=>({c,arr:entries.filter(([name])=>spgCategoryOf(name)===c)
+    .sort((x,y)=>(prioSet.has(y[0])?1:0)-(prioSet.has(x[0])?1:0))})).filter(x=>x.arr.length);
+  const prioTotal=sumOmz(entries.filter(([name])=>prioSet.has(name)));
+  text+='*RINGKASAN*\n';
+  cats.forEach(({c,arr})=>{ text+=c+': '+rpx(sumOmz(arr))+'\n'; });
+  text+='_Prioritas: '+rpx(prioTotal)+'_\n';
+  text+='_Non Prioritas: '+rpx(sumOmz(entries)-prioTotal)+'_\n';
+  text+='*TOTAL OMZET: '+rpx(SG.total)+'*\n';
+  text+='─────────────────\n';
+  text+='*DETAIL ITEM* ([P] = prioritas)\n';
+  cats.forEach(({c,arr})=>{
+    text+='\n*'+c+'*\n';
+    arr.forEach(([name,{qty,omzet}])=>{
+      text+='• '+(prioSet.has(name)?'[P] ':'')+name+'\n   '+qty+' '+spgQtyUnit(name)+' = '+rpx(omzet)+'\n';
     });
-    text+='_Subtotal Prioritas: Rp '+prioTotal.toLocaleString('id-ID')+'_\n';
-    text+='─────────────────\n';
-  }
-  if(lainEntries.length){
-    text+='*ITEM LAINNYA*\n';
-    if(spgDetailItem){
-      lainEntries.forEach(([name,{qty,omzet}])=>{
-        text+='• '+name+'\n   '+qty+' '+spgQtyUnit(name)+' = Rp '+omzet.toLocaleString('id-ID')+'\n';
-      });
-    } else {
-      const lainByGroup={};   // per grup DAN satuan (rcg untuk item PLS, pcs untuk yang bukan), supaya satuan tidak tercampur
-      lainEntries.forEach(([name,{qty,omzet}])=>{
-        const g=spgGroupLabel(spgGroupOf(name))||'Lainnya',u=spgQtyUnit(name),k=g+'|'+u;
-        if(!lainByGroup[k])lainByGroup[k]={g,u,qty:0,omzet:0};
-        lainByGroup[k].qty+=qty; lainByGroup[k].omzet+=omzet;
-      });
-      Object.values(lainByGroup).forEach(({g,u,qty,omzet})=>{
-        text+='• '+g+'\n   '+qty+' '+u+' = Rp '+omzet.toLocaleString('id-ID')+'\n';
-      });
-    }
-    text+='_Subtotal Lainnya: Rp '+lainTotal.toLocaleString('id-ID')+'_\n';
-    text+='─────────────────\n';
-  }
+  });
+  text+='─────────────────\n';
   text+='*TOTAL OMZET: Rp '+SG.total.toLocaleString('id-ID')+'*';
   location.href='https://wa.me/?text='+encodeURIComponent(text);
 }
