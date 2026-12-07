@@ -26135,6 +26135,7 @@ function shareSpgWhatsApp(){
   const entries=Object.entries(SG.items);
   const cats=SPG_CATS.map(c=>({c,arr:entries.filter(([name])=>spgCategoryOf(name)===c)
     .sort((x,y)=>(prioSet.has(y[0])?1:0)-(prioSet.has(x[0])?1:0))})).filter(x=>x.arr.length);
+  text+='*TOTAL OMZET: '+rpx(SG.total)+'*\n\n';
   text+='*RINGKASAN*\n';
   // PRIO = item prioritas; ALL = seluruh item (TS: non swt + swt; HILO: tanpa polos)
   const omzCat=(c,onlyPrio)=>sumOmz(entries.filter(([name])=>spgCategoryOf(name)===c&&(!onlyPrio||prioSet.has(name))));
@@ -26151,17 +26152,18 @@ function shareSpgWhatsApp(){
   if(omzCat('NUTRISARI')) text+='NS NON POLOS: '+rpx(omzCat('NUTRISARI'))+'\n';
   if(omzCat('LAINNYA')) text+='LAINNYA: '+rpx(omzCat('LAINNYA'))+'\n';
   text+='\n';
-  text+='*TOTAL OMZET: '+rpx(SG.total)+'*\n';
   text+='─────────────────\n';
-  text+='*DETAIL ITEM* ([P] = prioritas)\n';
-  cats.forEach(({c,arr})=>{
-    text+='\n*'+c+'*\n';
-    arr.forEach(([name,{qty,omzet}])=>{
-      text+='• '+(prioSet.has(name)?'[P] ':'')+name+'\n   '+qty+' '+spgQtyUnit(name)+' = '+rpx(omzet)+'\n';
+  // rincian item: prioritas dulu, lalu item lainnya; urut per kategori
+  [['*BREAKDOWN ITEM PRIORITAS*',true],['*ITEM LAINNYA*',false]].forEach(([judul,isPrio])=>{
+    const rows=cats.flatMap(x=>x.arr).filter(([name])=>prioSet.has(name)===isPrio);
+    if(!rows.length)return;
+    text+=judul+'\n';
+    rows.forEach(([name,{qty,omzet}])=>{
+      text+='• '+name+'\n   '+qty+' '+spgQtyUnit(name)+' = '+rpx(omzet)+'\n';
     });
+    text+='_Subtotal: '+rpx(sumOmz(rows))+'_\n';
+    text+='─────────────────\n';
   });
-  text+='─────────────────\n';
-  text+='*TOTAL OMZET: Rp '+SG.total.toLocaleString('id-ID')+'*';
   location.href='https://wa.me/?text='+encodeURIComponent(text);
 }
 function resetSpg(){ initSpg(); document.getElementById('spg-wrap').scrollTop=0; }
