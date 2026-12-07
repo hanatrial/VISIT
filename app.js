@@ -25900,13 +25900,26 @@ const SPG_SINAR_PLASTIK_GROUPS=[{label:'⭐ PRIORITAS', items:SPG_IG_SP_PRIORITY
 function spgIsSinarPlastikTemplate(store){ return /^(sinar plastik 3|surya indah amir)$/i.test((store||'').trim()); }
 function spgSinarPlastikItems(){ return SPG_SINAR_PLASTIK_GROUPS.flatMap(g=>g.items); }
 function spgSinarPlastikGroupOf(name){ const g=SPG_SINAR_PLASTIK_GROUPS.find(g=>g.items.includes(name)); return g?g.label:''; }
+/* Category per item (master item sheet, column "new Status"). Keep in sync with dashboard.js. */
+const SPG_CATS=['HILO','HILO POLOS','L-MEN','NUTRISARI','NUTRISARI POLOS','TS NON SWT','TS SWT','LAINNYA'];
+function spgCategoryOf(nm){
+  const u=String(nm).toUpperCase();
+  if(u.startsWith('HI LO'))return u.includes('PLS')?'HILO POLOS':'HILO';
+  if(u.startsWith('NS '))return u.includes('PLS')?'NUTRISARI POLOS':'NUTRISARI';
+  if(u.startsWith('L-MEN'))return'L-MEN';
+  if(u.startsWith('TS '))return /^TS SWT (?!STEVIA)/.test(u)?'TS SWT':'TS NON SWT';
+  return'LAINNYA';
+}
+function spgByCategory(names){
+  return [...names].sort((a,b)=>SPG_CATS.indexOf(spgCategoryOf(a))-SPG_CATS.indexOf(spgCategoryOf(b)));
+}
 function spgOrderedItems(){
   if(spgIsSinarPlastikTemplate(SG.store)) return spgSinarPlastikItems();
   if(/indogrosir/i.test(SG.store||'')) return spgIndogrosirItems();
   const prio=new Set(SPG_PRIORITY_ITEMS);
   const rest=[];
   STOCK_PRODUCTS.forEach(group=>group.items.forEach(name=>{ if(!prio.has(name)) rest.push(name); }));
-  return SPG_PRIORITY_ITEMS.concat(rest);
+  return spgByCategory(SPG_PRIORITY_ITEMS).concat(spgByCategory(rest));
 }
 function renderSpgItems(){
   const list=document.getElementById('spg-item-list');
@@ -25932,17 +25945,13 @@ function renderSpgItems(){
         list.appendChild(hdr);
         lastGroup=g;
       }
-    } else if(fi<SPG_PRIORITY_ITEMS.length){
-      if(fi===0){
-        const hdr=document.createElement('div');
-        hdr.className='qty-group-hdr'; hdr.style.color='#F59E0B'; hdr.textContent='⭐ PRIORITAS';
-        list.appendChild(hdr);
-      }
     } else {
-      const g=spgGroupOf(name);
+      const isPrio=fi<SPG_PRIORITY_ITEMS.length;
+      const g=(isPrio?'\u2B50 PRIORITAS \u00B7 ':'')+spgCategoryOf(name);
       if(g!==lastGroup){
         const hdr=document.createElement('div');
-        hdr.className='qty-group-hdr'; hdr.textContent=spgGroupLabel(g);
+        hdr.className='qty-group-hdr'; hdr.textContent=g;
+        if(isPrio) hdr.style.color='#F59E0B';
         list.appendChild(hdr);
         lastGroup=g;
       }
