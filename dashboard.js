@@ -1866,12 +1866,11 @@ function toggleSpgDetail(tr,idx){
 const SPG_PRIO_GROUPS=[
   {label:'HI LO School',items:[
     "HI LO SCHOOL CHOCOLATE 12DX250G","HI LO SCHOOL CHOCOLATE 12DX500G","HI LO SCHOOL CHOCOLATE 6DX750G",
-    "HI LO SCHOOL VANILLA 12DX250G","HI LO SCHOOL COTTON CANDY 12DX500G","HI LO SCHOOL ORIGINAL 12DX12SX25G",
+    "HI LO SCHOOL VANILLA 12DX250G","HI LO SCHOOL ORIGINAL 12DX12SX25G",
     "HI LO SCHOOL SUSU COKELAT 8GUSX10SX35G","HI LO SCHOOL SUSU VANILLA 8GUSX10SX35G"
   ]},
   {label:'HI LO Teen',items:[
     "HI LO TEEN CHOCOLATE 12DX250G","HI LO TEEN CHOCOLATE 12DX500G","HI LO TEEN CHOCOLATE 6DX750G",
-    "HI LO TEEN POPCORN CARAMEL 12DX500G",
     "HI LO TEEN HIPROTEIN ORIGINAL 12DX10SX33G","HI LO TEEN HIPROTEIN MELON 12DX400G"
   ]},
   {label:'HI LO Platinum',items:[
@@ -1922,7 +1921,7 @@ function spgCategoryOf(nm){
   if(u.startsWith('HI LO'))return u.includes('PLS')?'HILO POLOS':'HILO';
   if(u.startsWith('NS '))return u.includes('PLS')?'NUTRISARI POLOS':'NUTRISARI';
   if(u.startsWith('L-MEN'))return'L-MEN';
-  if(u.startsWith('TS '))return /^TS SWT (?!STEVIA)/.test(u)?'TS SWT':'TS NON SWT';
+  if(u.startsWith('TS '))return u.startsWith('TS SWT ')?'TS SWT':'TS NON SWT';
   return'LAINNYA';
 }
 /* Shared: rows[] -> category summary table, then item detail table (priority first inside each category) */
