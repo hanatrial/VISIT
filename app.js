@@ -26135,19 +26135,22 @@ function shareSpgWhatsApp(){
   const entries=Object.entries(SG.items);
   const cats=SPG_CATS.map(c=>({c,arr:entries.filter(([name])=>spgCategoryOf(name)===c)
     .sort((x,y)=>(prioSet.has(y[0])?1:0)-(prioSet.has(x[0])?1:0))})).filter(x=>x.arr.length);
-  const prioTotal=sumOmz(entries.filter(([name])=>prioSet.has(name)));
   text+='*RINGKASAN*\n';
-  // Prioritas HILO dan TS selalu ditulis (walau Rp 0); kategori lain hanya kalau ada penjualan
-  const sumPart=(c,isPrio)=>sumOmz(entries.filter(([name])=>spgCategoryOf(name)===c&&prioSet.has(name)===isPrio));
-  text+='*PRIORITAS*\n';
-  SPG_CATS.forEach(c=>{
-    const v=sumPart(c,true);
-    if(v||c==='HILO'||c==='TS NON SWT') text+=(c==='TS NON SWT'?'TS':c)+': '+rpx(v)+'\n';
-  });
-  text+='_Subtotal Prioritas: '+rpx(prioTotal)+'_\n\n';
-  text+='*NON PRIORITAS*\n';
-  cats.forEach(({c})=>{ const v=sumPart(c,false); if(v) text+=c+': '+rpx(v)+'\n'; });
-  text+='_Subtotal Non Prioritas: '+rpx(sumOmz(entries)-prioTotal)+'_\n\n';
+  // PRIO = item prioritas; ALL = seluruh item (TS: non swt + swt; HILO: tanpa polos)
+  const omzCat=(c,onlyPrio)=>sumOmz(entries.filter(([name])=>spgCategoryOf(name)===c&&(!onlyPrio||prioSet.has(name))));
+  text+='TS PRIO: '+rpx(omzCat('TS NON SWT',true)+omzCat('TS SWT',true))+'\n';
+  text+='TS NON SWT: '+rpx(omzCat('TS NON SWT'))+'\n';
+  text+='TS SWT: '+rpx(omzCat('TS SWT'))+'\n';
+  text+='*TS ALL: '+rpx(omzCat('TS NON SWT')+omzCat('TS SWT'))+'*\n\n';
+  text+='HILO PRIO: '+rpx(omzCat('HILO',true))+'\n';
+  text+='*HILO ALL: '+rpx(omzCat('HILO'))+'*\n\n';
+  text+='L-MEN: '+rpx(omzCat('L-MEN'))+'\n';
+  text+='HILO POLOS: '+rpx(omzCat('HILO POLOS'))+'\n';
+  text+='NS POLOS: '+rpx(omzCat('NUTRISARI POLOS'))+'\n';
+  // di luar daftar di atas, ditulis hanya kalau ada penjualan supaya total tetap cocok
+  if(omzCat('NUTRISARI')) text+='NS NON POLOS: '+rpx(omzCat('NUTRISARI'))+'\n';
+  if(omzCat('LAINNYA')) text+='LAINNYA: '+rpx(omzCat('LAINNYA'))+'\n';
+  text+='\n';
   text+='*TOTAL OMZET: '+rpx(SG.total)+'*\n';
   text+='─────────────────\n';
   text+='*DETAIL ITEM* ([P] = prioritas)\n';
