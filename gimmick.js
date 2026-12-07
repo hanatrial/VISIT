@@ -28,7 +28,8 @@ function initGmk(){
   const t = new Date().toISOString().slice(0,10);
   gmkEl('gmk-date-input').value = t; gmkEl('gmk-date-input').max = t;
   gmkEl('gmk-nama-input').value = ''; gmkEl('gmk-store-new').value = '';
-  gmkEl('gmk-nama-box').classList.remove('open'); gmkEl('gmk-store-box').classList.remove('open');
+  gmkEl('gmk-nama-box').classList.remove('open'); gmkEl('gmk-store-box').classList.remove('open'); gmkEl('gmk-store-empty').style.display='none';
+  gmkEl('gmk-store-sel').innerHTML='<option value="">— Pilih Toko —</option>';
   gmkCheck(0); gmkGo(0);
 }
 function gmkSetMode(m, silent){
@@ -46,7 +47,7 @@ function gmkSetMode(m, silent){
     ? 'Catat gimmick yang dikirim ke outlet.'
     : 'Update sisa stok gimmick di outlet. Wajib tiap minggu.';
   gmkEl('gmk-lbl-2').textContent = m==='kirim' ? 'Kirim' : 'Stok';
-  gmkFillNames(); gmkCheck(0);
+  gmkFillNames(); if(gmkEl('gmk-area-sel').value) gmkFillStores(); gmkCheck(0);
 }
 function gmkFillNames(){
   const sel = gmkEl('gmk-nama-sel'), area = gmkEl('gmk-area-sel').value, prev = sel.value;
@@ -55,16 +56,19 @@ function gmkFillNames(){
   sel.innerHTML = '<option value="">— Pilih Nama —</option>' + names.map(n => `<option>${gmkEsc(n)}</option>`).join('');
   if(prev && names.includes(prev)) sel.value = prev;
 }
-function gmkAreaChanged(){ gmkFillNames(); gmkCheck(0); }
+async function gmkAreaChanged(){
+  gmkFillNames(); GM.area = gmkEl('gmk-area-sel').value;
+  gmkEl('gmk-store-sel').innerHTML = '<option value="">Memuat toko…</option>';
+  await gmkLoadLogs(); gmkFillStores(); gmkCheck(0);
+}
 function gmkName(){ return gmkEl('gmk-nama-input').value.trim() || gmkEl('gmk-nama-sel').value; }
 function gmkStoreName(){ return gmkEl('gmk-store-new').value.trim() || gmkEl('gmk-store-sel').value; }
 function gmkCheck(step){
-  if(step===0) gmkEl('gmk-next-0').disabled = !(gmkEl('gmk-area-sel').value && gmkName() && gmkEl('gmk-date-input').value);
-  if(step===1) gmkEl('gmk-next-1').disabled = !gmkStoreName();
+  gmkEl('gmk-next-0').disabled = !(gmkEl('gmk-area-sel').value && gmkName() && gmkStoreName() && gmkEl('gmk-date-input').value);
 }
 function gmkGo(n){
   GM.step = n;
-  ['gk0','gk1','gk2','gk3'].forEach((id,i) => {
+  ['gk0','gk1','gk2'].forEach((id,i) => {
     const el = gmkEl(id);
     el.className = 's-item' + (i<n ? ' done' : i===n ? ' active' : '');
     el.querySelector('.s-dot').textContent = i<n ? '✓' : (i+1);
@@ -72,16 +76,11 @@ function gmkGo(n){
   document.querySelectorAll('#s-gmk .step-section').forEach((s,i) => s.classList.toggle('active', i===n));
   gmkEl('gmk-wrap').scrollTop = 0;
 }
-async function gmkNext(step){
-  if(step===0){
-    GM.area = gmkEl('gmk-area-sel').value; GM.nama = gmkName(); GM.date = gmkEl('gmk-date-input').value;
-    await gmkLoadLogs();
-    gmkFillStores();
-  } else if(step===1){
-    GM.store = gmkStoreName();
-    gmkRenderItems();
-  }
-  gmkGo(step+1);
+function gmkNext(){
+  GM.area = gmkEl('gmk-area-sel').value; GM.nama = gmkName();
+  GM.store = gmkStoreName(); GM.date = gmkEl('gmk-date-input').value;
+  gmkRenderItems();
+  gmkGo(1);
 }
 function gmkPrev(step){ gmkGo(step-1); }
 
@@ -113,12 +112,12 @@ function gmkFillStores(){
   const list = GM.mode==='kirim'
     ? [...new Set([...withGmk, ...((typeof SPG_STORES_BY_AREA!=='undefined' && SPG_STORES_BY_AREA[GM.area])||[])])].sort()
     : withGmk.sort();
-  const sel = gmkEl('gmk-store-sel');
+  const sel = gmkEl('gmk-store-sel'), prev = sel.value;
   sel.innerHTML = '<option value="">— Pilih Toko —</option>' + list.map(s =>
     `<option value="${gmkEsc(s)}">${gmkEsc(s)}${GM.mode==='stok' && gmkStoreDue(s) ? '  ⚠️ wajib update' : ''}</option>`).join('');
-  gmkEl('gmk-store-add').style.display = GM.mode==='kirim' ? '' : 'none';
+  if(prev && list.includes(prev)) sel.value = prev;
   gmkEl('gmk-store-empty').style.display = GM.mode==='stok' && !list.length ? '' : 'none';
-  gmkCheck(1);
+  gmkCheck(0);
 }
 function gmkRenderItems(){
   GM.items = {};
@@ -127,6 +126,7 @@ function gmkRenderItems(){
   if(GM.mode==='kirim'){
     gmkEl('gmk-s2-title').textContent = 'Gimmick Dikirim';
     gmkEl('gmk-s2-sub').textContent = 'Isi qty gimmick yang dikirim ke ' + GM.store;
+    gmkEl('gmk-col-head').style.display = '';
     gmkEl('gmk-col-qty').textContent = 'QTY KIRIM';
     Object.entries(GMK_MASTER).forEach(([cat, items]) => {
       html += `<div class="gmk-cat">${cat}</div>`;
@@ -139,22 +139,64 @@ function gmkRenderItems(){
       <button class="save-store-btn" onclick="gmkAddItem()">✓ Tambah</button></div>`;
   } else {
     gmkEl('gmk-s2-title').textContent = 'Update Stok Gimmick';
-    gmkEl('gmk-s2-sub').textContent = 'Hitung sisa gimmick yang masih ada di ' + GM.store;
-    gmkEl('gmk-col-qty').textContent = 'SISA';
-    ['Produk','Non-Produk'].forEach(cat => {
-      const rows = Object.entries(sum).filter(([,o]) => (o.cat||'Produk')===cat);
-      if(!rows.length) return;
-      html += `<div class="gmk-cat">${cat}</div>`;
-      rows.forEach(([n,o]) => {
-        const late = !o.cekDate || gmkDays(o.cekDate) >= 7;
-        const info = `Kirim ${o.kirim} · ` + (o.cekDate ? `sisa ${o.sisa} (${o.cekDate})` : 'belum pernah dicek')
-          + (late ? ' · <b style="color:#DC2626">wajib update</b>' : '');
-        html += gmkRow(n, cat, info, o.kirim);
-      });
-    });
-    if(!html) html = '<div class="s-sub">Belum ada gimmick yang dikirim ke toko ini.</div>';
+    gmkEl('gmk-s2-sub').textContent = 'Tulis nama gimmick, foto, lalu isi sisa di ' + GM.store;
+    gmkEl('gmk-col-head').style.display = 'none';
+    // satu kartu per gimmick: nama (bisa ditulis), foto, sisa
+    GM.rows = Object.entries(sum).map(([n,o]) => ({ name:n, cat:o.cat||'Produk', kirim:o.kirim,
+      info:`Kirim ${o.kirim} · ` + (o.cekDate ? `sisa ${o.sisa} (${o.cekDate})` : 'belum pernah dicek')
+        + ((!o.cekDate || gmkDays(o.cekDate) >= 7) ? ' · <b style="color:#DC2626">wajib update</b>' : '') }));
+    if(!GM.rows.length) GM.rows.push({ name:'', cat:'', info:'' });
+    gmkRenderStokRows();
+    return;
   }
   box.innerHTML = html;
+}
+const GMK_ALL_NAMES = () => [...GMK_MASTER['Produk'], ...GMK_MASTER['Non-Produk']];
+function gmkCatOf(name){
+  if(GMK_MASTER['Non-Produk'].some(n => n.toLowerCase()===name.toLowerCase())) return 'Non-Produk';
+  if(GMK_MASTER['Produk'].some(n => n.toLowerCase()===name.toLowerCase())) return 'Produk';
+  return 'Non-Produk';
+}
+function gmkRenderStokRows(){
+  const dl = `<datalist id="gmk-name-dl">${GMK_ALL_NAMES().map(n => `<option value="${gmkEsc(n)}">`).join('')}</datalist>`;
+  gmkEl('gmk-item-list').innerHTML = dl + GM.rows.map((r,i) => `
+    <div class="gmk-card">
+      <div class="gmk-card-top">
+        <span class="gmk-no">${i+1}</span>
+        ${GM.rows.length>1 && !r.kirim ? `<button class="gmk-del" onclick="gmkDelRow(${i})">✕</button>` : ''}
+      </div>
+      <label class="f-label">Nama Gimmick</label>
+      <input type="text" class="f-input" list="gmk-name-dl" placeholder="Tulis nama gimmick…" value="${gmkEsc(r.name)}"
+        oninput="GM.rows[${i}].name=this.value.trim()">
+      ${r.info ? `<div class="gmk-info" style="margin:4px 0 0">${r.info}</div>` : ''}
+      <div class="gmk-card-bot">
+        <label class="gmk-photo ${r.src?'shot':''}" id="gmk-pz${i}">
+          <input type="file" accept="image/*" capture="environment" style="display:none" onchange="gmkPhoto(${i},this)">
+          ${r.src ? `<img src="${r.src}">` : '<span>📷<br>Foto</span>'}
+        </label>
+        <div style="flex:1">
+          <label class="f-label">Sisa</label>
+          <input type="number" inputmode="numeric" min="0" class="f-input" placeholder="0" value="${r.sisa??''}"
+            oninput="GM.rows[${i}].sisa=this.value===''?null:Math.max(0,parseInt(this.value,10)||0)">
+          <div class="gmk-info" id="gmk-ps${i}">${r.status||''}</div>
+        </div>
+      </div>
+    </div>`).join('') +
+    `<div class="add-trigger" onclick="gmkAddRow()"><span>+</span> Tambah gimmick</div>`;
+}
+function gmkAddRow(){ GM.rows.push({ name:'', cat:'', info:'' }); gmkRenderStokRows(); }
+function gmkDelRow(i){ GM.rows.splice(i,1); gmkRenderStokRows(); }
+function gmkPhoto(i, inp){
+  const file = inp.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const r = GM.rows[i]; r.src = e.target.result; r.status = '⬆ Kompres...';
+    r.upload = compressAndUpload(r.src)
+      .then(b64 => { r.status='✅ Foto siap'; const s=gmkEl('gmk-ps'+i); if(s) s.textContent=r.status; return b64; })
+      .catch(err => { r.status='⚠️ Foto gagal'; const s=gmkEl('gmk-ps'+i); if(s) s.textContent=r.status; throw err; });
+    gmkRenderStokRows();
+  };
+  reader.readAsDataURL(file);
 }
 function gmkRow(name, cat, info, max){
   const id = 'gmk-q-' + btoa(unescape(encodeURIComponent(name))).replace(/[^a-z0-9]/gi,'');
@@ -176,37 +218,57 @@ function gmkAddItem(){
   Object.entries(keep).forEach(([k,v]) => { GM.items[k]=v; const i=[...document.querySelectorAll('.gmk-qty')].find(x=>x.dataset.name===k); if(i) i.value=v.qty; });
 }
 function gmkGoReview(){
-  const entries = Object.entries(GM.items).filter(([,v]) => GM.mode==='stok' || v.qty > 0);
-  if(!entries.length) return alert(GM.mode==='kirim' ? 'Isi qty minimal 1 gimmick.' : 'Isi sisa stok minimal 1 gimmick.');
   if(GM.mode==='stok'){
+    const rows = GM.rows.filter(r => r.name || r.sisa!=null || r.src);
+    if(!rows.length) return alert('Isi minimal 1 gimmick.');
     const sum = gmkSummary(GM.store);
-    const bad = entries.find(([n,v]) => sum[n] && v.qty > sum[n].kirim);
-    if(bad) return alert(`Sisa ${bad[0]} tidak boleh lebih dari jumlah dikirim (${sum[bad[0]].kirim}).`);
+    for(const [k,r] of rows.entries()){
+      const no = 'Gimmick #' + (GM.rows.indexOf(r)+1);
+      if(!r.name) return alert(no + ': tulis nama gimmick.');
+      if(!r.src) return alert(no + ' (' + r.name + '): tambahkan foto.');
+      if(r.sisa==null) return alert(no + ' (' + r.name + '): isi sisa.');
+      if(sum[r.name] && r.sisa > sum[r.name].kirim) return alert(`Sisa ${r.name} tidak boleh lebih dari jumlah dikirim (${sum[r.name].kirim}).`);
+    }
+    if(new Set(rows.map(r => r.name.toLowerCase())).size !== rows.length) return alert('Ada nama gimmick yang dobel.');
+    GM.items = {};
+    rows.forEach(r => GM.items[r.name] = { cat: sum[r.name]?.cat || gmkCatOf(r.name), qty: r.sisa });
   }
+  const entries = Object.entries(GM.items).filter(([,v]) => GM.mode==='stok' || v.qty > 0);
+  if(!entries.length) return alert('Isi qty minimal 1 gimmick.');
   gmkEl('gmk-rev-jenis').textContent = GM.mode==='kirim' ? 'Kirim Gimmick' : 'Update Stok';
   gmkEl('gmk-rev-area').textContent = GM.area;
   gmkEl('gmk-rev-nama').textContent = GM.nama;
   gmkEl('gmk-rev-store').textContent = GM.store;
   gmkEl('gmk-rev-date').textContent = GM.date;
   gmkEl('gmk-rev-col').textContent = GM.mode==='kirim' ? 'Qty Kirim' : 'Sisa';
+  const srcOf = n => GM.mode==='stok' ? (GM.rows.find(r => r.name===n)||{}).src : null;
   gmkEl('gmk-review-body').innerHTML = entries.map(([n,v]) =>
-    `<tr><td style="padding:7px 8px;border-bottom:1px solid var(--border)">${gmkEsc(n)}<div style="font-size:10px;color:var(--t2)">${v.cat}</div></td>
+    `<tr><td style="padding:7px 8px;border-bottom:1px solid var(--border)">${srcOf(n) ? `<img src="${srcOf(n)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;float:left;margin-right:8px">` : ''}${gmkEsc(n)}<div style="font-size:10px;color:var(--t2)">${v.cat}</div></td>
      <td style="padding:7px 8px;border-bottom:1px solid var(--border);text-align:center;font-weight:700">${v.qty}</td></tr>`).join('');
-  gmkGo(3);
+  gmkGo(2);
 }
-function submitGmk(){
+async function submitGmk(){
   const items = Object.fromEntries(Object.entries(GM.items).filter(([,v]) => GM.mode==='stok' || v.qty > 0));
   const id = 'GMK-' + String(Math.floor(Math.random()*9000)+1000);
   if(typeof db==='undefined') return alert('DB not initialized');
+  // foto sudah dikompres saat diambil; tunggu yang belum selesai
+  const photoData = {};
+  if(GM.mode==='stok'){
+    for(const r of GM.rows){
+      if(!items[r.name] || !r.upload) continue;
+      try{ photoData[r.name] = await r.upload; }catch(e){ console.warn('gimmick photo failed', r.name, e); }
+    }
+  }
   withFirestoreRetry(() => db.collection('gimmick_logs').add({
     id, jenis: GM.mode, area: GM.area, nama: GM.nama, store: GM.store, tanggal: GM.date,
     timestamp: firebase.firestore.Timestamp.fromDate(new Date(GM.date+'T12:00:00')),
-    submittedAt: firebase.firestore.FieldValue.serverTimestamp(), items
+    submittedAt: firebase.firestore.FieldValue.serverTimestamp(), items,
+    ...(Object.keys(photoData).length ? { photoData } : {})
   })).then(() => console.log('gimmick_logs write OK', id))
     .catch(e => { console.error('gimmick_logs FAILED', e); alert('Gagal menyimpan, silakan input ulang. ('+(e.code||'')+' — '+e.message+')'); });
   gmkEl('gmk-success-title').textContent = GM.mode==='kirim' ? 'Pengiriman Tersimpan!' : 'Stok Tersimpan!';
   gmkEl('gmk-success-store').textContent = GM.nama + ' · ' + GM.store + ' · ' + GM.area;
   GM.step = 4;
-  ['gk0','gk1','gk2','gk3'].forEach(id => { const el=gmkEl(id); el.className='s-item done'; el.querySelector('.s-dot').textContent='✓'; });
-  document.querySelectorAll('#s-gmk .step-section').forEach((s,i) => s.classList.toggle('active', i===4));
+  ['gk0','gk1','gk2'].forEach(id => { const el=gmkEl(id); el.className='s-item done'; el.querySelector('.s-dot').textContent='✓'; });
+  document.querySelectorAll('#s-gmk .step-section').forEach((s,i) => s.classList.toggle('active', i===3));
 }
