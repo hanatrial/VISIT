@@ -26137,9 +26137,17 @@ function shareSpgWhatsApp(){
     .sort((x,y)=>(prioSet.has(y[0])?1:0)-(prioSet.has(x[0])?1:0))})).filter(x=>x.arr.length);
   const prioTotal=sumOmz(entries.filter(([name])=>prioSet.has(name)));
   text+='*RINGKASAN*\n';
-  cats.forEach(({c,arr})=>{ text+=c+': '+rpx(sumOmz(arr))+'\n'; });
-  text+='_Prioritas: '+rpx(prioTotal)+'_\n';
-  text+='_Non Prioritas: '+rpx(sumOmz(entries)-prioTotal)+'_\n';
+  // Prioritas HILO dan TS selalu ditulis (walau Rp 0); kategori lain hanya kalau ada penjualan
+  const sumPart=(c,isPrio)=>sumOmz(entries.filter(([name])=>spgCategoryOf(name)===c&&prioSet.has(name)===isPrio));
+  text+='*PRIORITAS*\n';
+  SPG_CATS.forEach(c=>{
+    const v=sumPart(c,true);
+    if(v||c==='HILO'||c==='TS NON SWT') text+=(c==='TS NON SWT'?'TS':c)+': '+rpx(v)+'\n';
+  });
+  text+='_Subtotal Prioritas: '+rpx(prioTotal)+'_\n\n';
+  text+='*NON PRIORITAS*\n';
+  cats.forEach(({c})=>{ const v=sumPart(c,false); if(v) text+=c+': '+rpx(v)+'\n'; });
+  text+='_Subtotal Non Prioritas: '+rpx(sumOmz(entries)-prioTotal)+'_\n\n';
   text+='*TOTAL OMZET: '+rpx(SG.total)+'*\n';
   text+='─────────────────\n';
   text+='*DETAIL ITEM* ([P] = prioritas)\n';
