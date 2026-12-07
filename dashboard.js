@@ -1901,8 +1901,8 @@ const SPG_PRIO_GROUPS=[
    HIDDEN = dropped from the roster lists only; past reports are kept and still shown.
    ALIAS  = spelling variants merged into one — applied to past reports as they are loaded. */
 function spgCleanKey(s){ return String(s==null?'':s).trim().replace(/\s+/g,' ').toLowerCase(); }
-const SPG_NAME_HIDDEN=new Set(['a. etriani','ilsa putri','ilsa putri ayuningtiyas','nayla','tarlin komari','masker angelica takasihaeng']);
-const SPG_NAME_ALIAS={'elce':'Elce Mosiewa'};
+const SPG_NAME_HIDDEN=new Set(['a. etriani','ilsa putri','ilsa putri ayuningtiyas','nayla','tarlin komari','masker angelica takasihaeng','aury promo','febi','ike putri magfirah','ila','lisa promo','nadya promo','natasya','nayla promo','putri promo','sujar event','tiara promo','yusniati','nur alvina azizah buburanda','siliana pratiwi lawandi']);
+const SPG_NAME_ALIAS={'elce':'Elce Mosiewa','rahmawati promo':'ST Rahmawati'};
 const SPG_STORE_ALIAS={
   'hypermart the park':'Hypermart The Park Kendari','hypermart the park kendari':'Hypermart The Park Kendari',
   'tk. hypermart the oark':'Hypermart The Park Kendari','tk. hypermart the park':'Hypermart The Park Kendari',
@@ -1981,7 +1981,7 @@ const SPG_ROSTER_SEED={
   'Makassar':['Amel','Ike Putri Magfirah','Kamalia','Lilis Suriani','Muliani','Nadia','Natasya','Resky Audina','Rhiby Aliyah Pratiwi','Salsa Syabilla Zahra','Sujar Event','Yuninda Natasya Amey'],
   'Kendari':['Andi Sriwahyuni','Nabila Febriani','Nur Alvina Azizah Buburanda','Yuliana']
 };
-let SPG_ROSTER=JSON.parse(JSON.stringify(SPG_ROSTER_SEED)), _spgRosterLoaded=false;
+let SPG_ROSTER=Object.fromEntries(Object.entries(SPG_ROSTER_SEED).map(([a,ns])=>[a,ns.filter(n=>!spgNameHidden(n))])), _spgRosterLoaded=false;
 function loadSpgRoster(){
   if(_spgRosterLoaded)return;
   _spgRosterLoaded=true;

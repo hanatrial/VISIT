@@ -23678,8 +23678,8 @@ const SPG_INDOGROSIR_ONLY_NAMES = ['Sarwendah - Indogrosir','Tiara - Indogrosir'
    HIDDEN = removed from the picker lists only; their past reports are kept.
    ALIAS  = spelling variants merged into one canonical name. */
 function spgCleanKey(s){ return String(s==null?'':s).trim().replace(/\s+/g,' ').toLowerCase(); }
-const SPG_NAME_HIDDEN=new Set(['a. etriani','ilsa putri','ilsa putri ayuningtiyas','nayla','tarlin komari','masker angelica takasihaeng']);
-const SPG_NAME_ALIAS={'elce':'Elce Mosiewa'};
+const SPG_NAME_HIDDEN=new Set(['a. etriani','ilsa putri','ilsa putri ayuningtiyas','nayla','tarlin komari','masker angelica takasihaeng','aury promo','febi','ike putri magfirah','ila','lisa promo','nadya promo','natasya','nayla promo','putri promo','sujar event','tiara promo','yusniati','nur alvina azizah buburanda','siliana pratiwi lawandi']);
+const SPG_NAME_ALIAS={'elce':'Elce Mosiewa','rahmawati promo':'ST Rahmawati'};
 const SPG_STORE_HIDDEN={'bone':new Set(['a']),'luwuk':new Set(['gags'])};
 const SPG_STORE_ALIAS={
   'hypermart the park':'Hypermart The Park Kendari','hypermart the park kendari':'Hypermart The Park Kendari',
@@ -25718,7 +25718,7 @@ function spgFillNames(){
   const area=document.getElementById('spg-area-sel').value;
   const prev=sel.value;
   sel.innerHTML='<option value="">— Pilih Nama SPG —</option>';
-  (SPG_NAMES_BY_AREA[area]||[]).forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; sel.appendChild(o); });
+  (SPG_NAMES_BY_AREA[area]||[]).filter(n=>!spgNameHidden(n)).forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; sel.appendChild(o); });
   if(prev&&[...sel.options].some(o=>o.value===prev))sel.value=prev;
 }
 function spgAreaChanged(){
