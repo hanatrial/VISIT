@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>MDS Dashboard — Gimmick Outlet</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<link rel="stylesheet" href="dashboard.css?v=8">
+<style>
+.sub-tab.on.gmk{background:rgba(236,72,153,.1);border-color:rgba(236,72,153,.3);color:#EC4899;}
+.nav-tab.on.gmk{color:#EC4899;border-bottom-color:#EC4899;}
+.gk-tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700}
+.gk-ok{background:rgba(16,185,129,.12);color:var(--green)}
+.gk-due{background:rgba(248,113,113,.12);color:var(--red)}
+.gk-thumb{width:44px;height:44px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid var(--border)}
+td.num,th.num{text-align:right}
+.gk-store-row td{background:var(--ov2);font-weight:700}
+</style>
+</head>
+<body>
+<div id="pin-screen">
+  <div class="pin-shell"><div class="pin-inner">
+    <div class="pin-orb">🎁</div>
+    <div class="pin-eye">Nutrifood Sulawesi</div>
+    <div class="pin-title">Gimmick Outlet Report</div>
+    <div class="pin-sub">Masukkan password untuk melanjutkan</div>
+    <input id="pin-input" class="pin-field" type="password" placeholder="••••••••" maxlength="30" onkeydown="if(event.key==='Enter')checkPin()">
+    <div class="pin-err" id="pin-err"></div>
+    <button class="pin-cta" onclick="checkPin()">Masuk →</button>
+  </div></div>
+</div>
+<div id="app">
+  <div class="topbar">
+    <div class="tb-left">
+      <div class="tb-logo">🎁</div>
+      <div><div class="tb-title">MDS Visit — Dashboard</div><div class="tb-sub">Gimmick Outlet · Supervisor View</div></div>
+    </div>
+    <div class="tb-right">
+      <a href="https://hanatrial.github.io/VISIT/index.html" class="theme-toggle" style="text-decoration:none;font-size:13px" title="Kembali ke MDS Visit App">🏠</a>
+      <div class="live-pill"><div class="live-dot"></div>Live</div>
+    </div>
+  </div>
+  <div class="main-nav">
+    <div class="nav-tab on gmk">🎁 Gimmick <span class="nav-badge" id="nb-gmk">—</span></div>
+  </div>
+  <div class="main">
+    <div class="filter-shell"><div class="filter-inner">
+      <span class="fl">Area</span>
+      <select id="f-area" class="month-sel" onchange="render()"><option value="">Semua Area</option></select>
+      <span class="fl">Status</span>
+      <select id="f-status" class="month-sel" onchange="render()">
+        <option value="">Semua</option><option value="due">⚠️ Wajib update</option><option value="ok">✅ Up to date</option>
+      </select>
+      <input class="fi" id="f-q" placeholder="Cari toko / gimmick / nama…" style="width:220px" oninput="render()">
+    </div></div>
+
+    <div class="bento bento-4">
+      <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(236,72,153,.9)"></div><div class="kpi-inner"><div class="kpi-label">Toko Dapat Gimmick</div><div class="kpi-val" style="color:#EC4899" id="k-store">—</div><div class="kpi-sub">toko terfilter</div></div></div>
+      <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(6,182,212,.9)"></div><div class="kpi-inner"><div class="kpi-label">Total Dikirim</div><div class="kpi-val" style="color:var(--cyan)" id="k-kirim">—</div><div class="kpi-sub">pcs gimmick</div></div></div>
+      <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(16,185,129,.9)"></div><div class="kpi-inner"><div class="kpi-label">Sisa di Toko</div><div class="kpi-val" style="color:var(--green)" id="k-sisa">—</div><div class="kpi-sub">pcs, cek stok terakhir</div></div></div>
+      <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(248,113,113,.9)"></div><div class="kpi-inner"><div class="kpi-label">Wajib Update</div><div class="kpi-val" style="color:var(--red)" id="k-due">—</div><div class="kpi-sub">toko belum cek ≥ 7 hari</div></div></div>
+    </div>
+
+    <div class="sub-nav">
+      <div class="sub-tab on gmk" id="st-rekap" onclick="setSub('rekap')">🏪 Rekap per Toko</div>
+      <div class="sub-tab gmk" id="st-item" onclick="setSub('item')">🎁 Per Gimmick</div>
+      <div class="sub-tab gmk" id="st-log" onclick="setSub('log')">📋 Riwayat</div>
+    </div>
+    <div class="panel-shell"><div class="panel-body" style="overflow-x:auto">
+      <table><thead id="th"></thead><tbody id="tb"></tbody></table>
+      <div class="tfoot-row" id="tf"></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="ph-modal" onclick="this.classList.add('hidden')">
+  <div class="modal-shell"><div class="modal"><div class="modal-body" style="text-align:center"><img id="ph-img" style="max-width:100%;max-height:75vh;border-radius:10px"></div></div></div>
+</div>
+
+<script>
+const PASS='Gimmick2027', KEY='gmk_dash_ok';
+firebase.initializeApp({apiKey:"AIzaSyCtYc8uZICLzQrA1b7l00Yo_9V_rqNVOu0",authDomain:"mds-visit.firebaseapp.com",projectId:"mds-visit",storageBucket:"mds-visit.firebasestorage.app",messagingSenderId:"732603054928",appId:"1:732603054928:web:9f946bfa13d56d860a8a55"});
+const db=firebase.firestore();
+let LOGS=[], SUB='rekap';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('id-ID');
+const fdate=d=>d?new Date(d).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const tms=v=>!v?0:typeof v==="number"?v:v.toMillis?v.toMillis():v.seconds?v.seconds*1000:Date.parse(v)||0;
+const ts=l=>tms(l.timestamp)||Date.parse(l.tanggal)||tms(l.submittedAt);
+
+function checkPin(){
+  if($('pin-input').value===PASS){ try{sessionStorage.setItem(KEY,'1')}catch(e){} enter(); }
+  else { $('pin-err').textContent='Password salah, coba lagi.'; $('pin-input').value=''; }
+}
+function enter(){ $('pin-screen').classList.add('hidden'); $('app').classList.add('visible'); load(); }
+try{ if(sessionStorage.getItem(KEY)==='1') enter(); }catch(e){}
+
+async function load(){
+  $('tb').innerHTML='<tr><td style="padding:20px;color:var(--t3)">Memuat data…</td></tr>';
+  const snap=await db.collection('gimmick_logs').get();
+  LOGS=snap.docs.map(d=>({_id:d.id,...d.data()})).sort((a,b)=>ts(b)-ts(a));
+  const areas=[...new Set(LOGS.map(l=>l.area).filter(Boolean))].sort();
+  $('f-area').innerHTML='<option value="">Semua Area</option>'+areas.map(a=>`<option>${esc(a)}</option>`).join('');
+  $('nb-gmk').textContent=LOGS.length;
+  render();
+}
+
+// ringkasan per toko & per item: total kirim, sisa terakhir, tanggal cek terakhir
+function summarize(logs){
+  const S={};
+  [...logs].sort((a,b)=>ts(a)-ts(b)).forEach(l=>{
+    const k=(l.area||'')+'||'+(l.store||'');
+    const s=S[k]=S[k]||{area:l.area,store:l.store,items:{},lastKirim:0,lastCek:0,lastBy:''};
+    Object.entries(l.items||{}).forEach(([name,v])=>{
+      const it=s.items[name]=s.items[name]||{cat:v.cat,kirim:0,sisa:null,cek:0};
+      if(l.jenis==='kirim') it.kirim+=Number(v.qty)||0;
+      else { it.sisa=Number(v.qty)||0; it.cek=ts(l); }
+    });
+    if(l.jenis==='kirim') s.lastKirim=ts(l); else { s.lastCek=ts(l); s.lastBy=l.nama||''; }
+  });
+  const now=Date.now(), WEEK=7*864e5;
+  Object.values(S).forEach(s=>{
+    s.due=Object.values(s.items).some(it=>it.kirim>0 && (!it.cek || now-it.cek>=WEEK));
+    s.kirim=Object.values(s.items).reduce((a,it)=>a+it.kirim,0);
+    s.sisa=Object.values(s.items).reduce((a,it)=>a+(it.sisa??it.kirim),0);
+  });
+  return Object.values(S);
+}
+
+function filtered(){
+  const area=$('f-area').value;
+  return LOGS.filter(l=>!area||l.area===area);
+}
+function matchQ(...xs){ const q=$('f-q').value.trim().toLowerCase(); return !q||xs.some(x=>String(x||'').toLowerCase().includes(q)); }
+
+function setSub(s){ SUB=s; ['rekap','item','log'].forEach(x=>$('st-'+x).classList.toggle('on',x===s)); render(); }
+
+function render(){
+  const st=$('f-status').value;
+  let stores=summarize(filtered()).filter(s=>!st||(st==='due'?s.due:!s.due));
+  stores=stores.filter(s=>matchQ(s.store,s.area,s.lastBy,...Object.keys(s.items)));
+  stores.sort((a,b)=>(b.due-a.due)||String(a.store).localeCompare(b.store));
+  $('k-store').textContent=fmt(stores.length);
+  $('k-kirim').textContent=fmt(stores.reduce((a,s)=>a+s.kirim,0));
+  $('k-sisa').textContent=fmt(stores.reduce((a,s)=>a+s.sisa,0));
+  $('k-due').textContent=fmt(stores.filter(s=>s.due).length);
+  if(SUB==='rekap') renderRekap(stores); else if(SUB==='item') renderItem(stores); else renderLog();
+}
+
+function renderRekap(stores){
+  $('th').innerHTML='<tr><th>Toko / Gimmick</th><th>Kategori</th><th class="num">Dikirim</th><th class="num">Sisa</th><th class="num">Terpakai</th><th>Cek Terakhir</th><th>Status</th></tr>';
+  let h='';
+  stores.forEach(s=>{
+    h+=`<tr class="gk-store-row"><td colspan="5">🏪 ${esc(s.store)} <span style="color:var(--t3);font-weight:500">· ${esc(s.area)}</span></td><td>${fdate(s.lastCek)}${s.lastBy?' · '+esc(s.lastBy):''}</td><td>${s.due?'<span class="gk-tag gk-due">⚠️ Wajib update</span>':'<span class="gk-tag gk-ok">✅ OK</span>'}</td></tr>`;
+    Object.entries(s.items).sort().forEach(([n,it])=>{
+      const sisa=it.sisa??null;
+      h+=`<tr><td style="padding-left:28px">${esc(n)}</td><td>${esc(it.cat||'')}</td><td class="num">${fmt(it.kirim)}</td><td class="num">${sisa===null?'—':fmt(sisa)}</td><td class="num">${sisa===null?'—':fmt(Math.max(0,it.kirim-sisa))}</td><td>${fdate(it.cek)}</td><td></td></tr>`;
+    });
+  });
+  $('tb').innerHTML=h||'<tr><td colspan="7" style="padding:20px;color:var(--t3)">Belum ada data gimmick.</td></tr>';
+  $('tf').textContent=stores.length+' toko';
+}
+
+function renderItem(stores){
+  const I={};
+  stores.forEach(s=>Object.entries(s.items).forEach(([n,it])=>{
+    const x=I[n]=I[n]||{cat:it.cat,kirim:0,sisa:0,stores:0};
+    x.kirim+=it.kirim; x.sisa+=(it.sisa??it.kirim); x.stores++;
+  }));
+  const rows=Object.entries(I).sort((a,b)=>b[1].kirim-a[1].kirim);
+  $('th').innerHTML='<tr><th>Gimmick</th><th>Kategori</th><th class="num">Jumlah Toko</th><th class="num">Dikirim</th><th class="num">Sisa</th><th class="num">Terpakai</th></tr>';
+  $('tb').innerHTML=rows.map(([n,x])=>`<tr><td>${esc(n)}</td><td>${esc(x.cat||'')}</td><td class="num">${fmt(x.stores)}</td><td class="num">${fmt(x.kirim)}</td><td class="num">${fmt(x.sisa)}</td><td class="num">${fmt(Math.max(0,x.kirim-x.sisa))}</td></tr>`).join('')
+    ||'<tr><td colspan="6" style="padding:20px;color:var(--t3)">Belum ada data.</td></tr>';
+  $('tf').textContent=rows.length+' jenis gimmick';
+}
+
+function renderLog(){
+  const logs=filtered().filter(l=>matchQ(l.store,l.nama,l.area,...Object.keys(l.items||{})));
+  $('th').innerHTML='<tr><th>Tanggal</th><th>Jenis</th><th>Area</th><th>Toko</th><th>Nama</th><th>Gimmick</th><th>Foto</th></tr>';
+  $('tb').innerHTML=logs.map(l=>{
+    const items=Object.entries(l.items||{}).map(([n,v])=>`${esc(n)}: <b>${fmt(v.qty)}</b>`).join('<br>');
+    const ph=l.photoData||{};
+    const pics=Object.values(ph).filter(Boolean).map(src=>`<img class="gk-thumb" src="${src}" onclick="showPh(this.src)">`).join(' ');
+    return `<tr><td>${fdate(ts(l))}</td><td>${l.jenis==='kirim'?'📦 Kirim':'📋 Cek Stok'}</td><td>${esc(l.area)}</td><td>${esc(l.store)}</td><td>${esc(l.nama||'—')}</td><td>${items}</td><td>${pics||'—'}</td></tr>`;
+  }).join('')||'<tr><td colspan="7" style="padding:20px;color:var(--t3)">Belum ada data.</td></tr>';
+  $('tf').textContent=logs.length+' entri';
+}
+function showPh(src){ $('ph-img').src=src; $('ph-modal').classList.remove('hidden'); }
+</script>
+</body>
+</html>
