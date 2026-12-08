@@ -119,7 +119,7 @@ function summarize(logs){
     Object.entries(l.items||{}).forEach(([name,v])=>{
       const it=s.items[name]=s.items[name]||{cat:v.cat,kirim:0,sisa:null,cek:0};
       if(l.jenis==='kirim') it.kirim+=Number(v.qty)||0;
-      else { it.sisa=Number(v.qty)||0; it.cek=ts(l); }
+      else { it.sisa=Number(v.qty)||0; it.cek=ts(l); if(l.photoData&&l.photoData[name]) it.foto=l.photoData[name]; }
     });
     if(l.jenis==='kirim') s.lastKirim=ts(l); else { s.lastCek=ts(l); s.lastBy=l.nama||''; }
   });
@@ -153,16 +153,16 @@ function render(){
 }
 
 function renderRekap(stores){
-  $('th').innerHTML='<tr><th>Toko / Gimmick</th><th>Kategori</th><th class="num">Dikirim</th><th class="num">Sisa</th><th class="num">Terpakai</th><th>Cek Terakhir</th><th>Status</th></tr>';
+  $('th').innerHTML='<tr><th>Toko / Gimmick</th><th>Kategori</th><th class="num">Dikirim</th><th class="num">Sisa</th><th class="num">Terpakai</th><th>Cek Terakhir</th><th>Foto</th><th>Status</th></tr>';
   let h='';
   stores.forEach(s=>{
-    h+=`<tr class="gk-store-row"><td colspan="5">🏪 ${esc(s.store)} <span style="color:var(--t3);font-weight:500">· ${esc(s.area)}</span></td><td>${fdate(s.lastCek)}${s.lastBy?' · '+esc(s.lastBy):''}</td><td>${s.due?'<span class="gk-tag gk-due">⚠️ Wajib update</span>':'<span class="gk-tag gk-ok">✅ OK</span>'}</td></tr>`;
+    h+=`<tr class="gk-store-row"><td colspan="5">🏪 ${esc(s.store)} <span style="color:var(--t3);font-weight:500">· ${esc(s.area)}</span></td><td>${fdate(s.lastCek)}${s.lastBy?' · '+esc(s.lastBy):''}</td><td></td><td>${s.due?'<span class="gk-tag gk-due">⚠️ Wajib update</span>':'<span class="gk-tag gk-ok">✅ OK</span>'}</td></tr>`;
     Object.entries(s.items).sort().forEach(([n,it])=>{
       const sisa=it.sisa??null;
-      h+=`<tr><td style="padding-left:28px">${esc(n)}</td><td>${esc(it.cat||'')}</td><td class="num">${fmt(it.kirim)}</td><td class="num">${sisa===null?'—':fmt(sisa)}</td><td class="num">${sisa===null?'—':fmt(Math.max(0,it.kirim-sisa))}</td><td>${fdate(it.cek)}</td><td></td></tr>`;
+      h+=`<tr><td style="padding-left:28px">${esc(n)}</td><td>${esc(it.cat||'')}</td><td class="num">${fmt(it.kirim)}</td><td class="num">${sisa===null?'—':fmt(sisa)}</td><td class="num">${sisa===null?'—':fmt(Math.max(0,it.kirim-sisa))}</td><td>${fdate(it.cek)}</td><td>${it.foto?`<img class="gk-thumb" src="${it.foto}" onclick="showPh(this.src)">`:'—'}</td><td></td></tr>`;
     });
   });
-  $('tb').innerHTML=h||'<tr><td colspan="7" style="padding:20px;color:var(--t3)">Belum ada data gimmick.</td></tr>';
+  $('tb').innerHTML=h||'<tr><td colspan="8" style="padding:20px;color:var(--t3)">Belum ada data gimmick.</td></tr>';
   $('tf').textContent=stores.length+' toko';
 }
 
