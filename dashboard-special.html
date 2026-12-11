@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>MDS Dashboard — Special Channel</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<link rel="stylesheet" href="dashboard.css?v=8">
+<style>
+.sub-tab.on.spc{background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.3);color:#10B981;}
+.nav-tab.on.spc{color:#10B981;border-bottom-color:#10B981;}
+td.num,th.num{text-align:right}
+tr.pick{cursor:pointer}
+tr.pick:hover td{background:var(--ov2)}
+tr.sel td{background:var(--ov2);font-weight:700}
+.sp-tot td{font-weight:800;border-top:2px solid var(--border)}
+.sp-tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:var(--ov2)}
+.sp-gym{color:#10B981}.sp-hor{color:#F59E0B}
+.sp-chart{display:flex;align-items:flex-end;gap:4px;height:160px;padding:8px 4px 0}
+.sp-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;cursor:pointer}
+.sp-col .b{width:100%;max-width:34px;border-radius:4px 4px 0 0}
+.sp-col .bg{background:#10B981}.sp-col .bh{background:#F59E0B}
+.sp-col .n{font-size:10px;font-weight:700;margin-bottom:2px}
+.sp-col .d{font-size:9px;color:var(--t3);margin-top:4px;white-space:nowrap}
+.sp-col.sel .d{color:var(--t1);font-weight:800}
+.sp-leg{display:flex;gap:14px;font-size:11px;color:var(--t2);padding:4px}
+.sp-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.sp-notes{min-width:240px;white-space:normal}
+</style>
+</head>
+<body>
+<div id="pin-screen">
+  <div class="pin-shell"><div class="pin-inner">
+    <div class="pin-orb">🏋️</div>
+    <div class="pin-eye">Nutrifood Sulawesi</div>
+    <div class="pin-title">Special Channel Report</div>
+    <div class="pin-sub">Masukkan password untuk melanjutkan</div>
+    <input id="pin-input" class="pin-field" type="password" placeholder="••••••••" maxlength="30" onkeydown="if(event.key==='Enter')checkPin()">
+    <div class="pin-err" id="pin-err"></div>
+    <button class="pin-cta" onclick="checkPin()">Masuk →</button>
+  </div></div>
+</div>
+<div id="app">
+  <div class="topbar">
+    <div class="tb-left">
+      <div class="tb-logo">🏋️</div>
+      <div><div class="tb-title">MDS Special Channel (Makassar)</div><div class="tb-sub">Report Visit · Gym &amp; Sport Center · Horeka</div></div>
+    </div>
+    <div class="tb-right">
+      <a href="https://hanatrial.github.io/VISIT/index.html" class="theme-toggle" style="text-decoration:none;font-size:13px" title="Kembali ke MDS Visit App">🏠</a>
+      <div class="live-pill"><div class="live-dot"></div>Live</div>
+    </div>
+  </div>
+  <div class="main-nav">
+    <div class="nav-tab on spc">🏋️ Special Channel <span class="nav-badge" id="nb">—</span></div>
+  </div>
+  <div class="main">
+    <div class="filter-shell"><div class="filter-inner">
+      <span class="fl">Bulan</span>
+      <select id="f-month" class="month-sel" onchange="render()"></select>
+      <span class="fl">MDS</span>
+      <select id="f-mds" class="month-sel" onchange="render()"><option value="">Semua MDS</option></select>
+      <span class="fl">Channel</span>
+      <select id="f-ch" class="month-sel" onchange="render()"><option value="">Semua</option><option value="gym">Gym &amp; Sport Center</option><option value="horeka">Horeka</option></select>
+    </div></div>
+
+    <div class="bento bento-4">
+      <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(16,185,129,.9)"></div><div class="kpi-inner"><div class="kpi-label">Total Visit</div><div class="kpi-val" style="color:#10B981" id="k-visit">—</div><div class="kpi-sub" id="k-visit-s">—</div></div></div>
+      <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(6,182,212,.9)"></div><div class="kpi-inner"><div class="kpi-label">Outlet Unik</div><div class="kpi-val" style="color:var(--cyan)" id="k-outlet">—</div><div class="kpi-sub" id="k-outlet-s">—</div></div></div>
+      <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(245,158,11,.9)"></div><div class="kpi-inner"><div class="kpi-label">Visit dengan Order</div><div class="kpi-val" style="color:#F59E0B" id="k-ord">—</div><div class="kpi-sub" id="k-ord-s">—</div></div></div>
+      <div class="kpi-shell"><div class="kpi-border" style="--gc:rgba(139,92,246,.9)"></div><div class="kpi-inner"><div class="kpi-label">Nilai Order</div><div class="kpi-val" style="color:#8B5CF6" id="k-val">—</div><div class="kpi-sub" id="k-val-s">—</div></div></div>
+    </div>
+
+    <div class="panel-shell"><div class="panel-body">
+      <div class="sp-leg"><span><i style="background:#10B981"></i>Gym &amp; Sport Center</span><span><i style="background:#F59E0B"></i>Horeka</span><span style="margin-left:auto">Klik hari untuk lihat detail</span></div>
+      <div class="sp-chart" id="chart"></div>
+    </div></div>
+
+    <div class="sub-nav">
+      <div class="sub-tab on spc" id="st-day" onclick="setSub('day')">📅 Day by Day</div>
+      <div class="sub-tab spc" id="st-detail" onclick="setSub('detail')">📋 Detail Visit</div>
+      <div class="sub-tab spc" id="st-outlet" onclick="setSub('outlet')">🏪 Per Outlet</div>
+      <div class="sub-tab spc" id="st-prod" onclick="setSub('prod')">📦 Produk</div>
+    </div>
+    <div class="filter-shell" id="day-bar" style="display:none"><div class="filter-inner">
+      <span class="fl">Tanggal</span><select id="f-day" class="month-sel" onchange="DAY=this.value;render()"></select>
+    </div></div>
+    <div class="panel-shell"><div class="panel-body" style="overflow-x:auto">
+      <table><thead id="th"></thead><tbody id="tb"></tbody></table>
+      <div class="tfoot-row" id="tf"></div>
+    </div></div>
+  </div>
+</div>
+
+<script>
+const PASS='Gym2026', KEY='spc_dash_ok';
+firebase.initializeApp({apiKey:"AIzaSyCtYc8uZICLzQrA1b7l00Yo_9V_rqNVOu0",authDomain:"mds-visit.firebaseapp.com",projectId:"mds-visit",storageBucket:"mds-visit.firebasestorage.app",messagingSenderId:"732603054928",appId:"1:732603054928:web:9f946bfa13d56d860a8a55"});
+const db=firebase.firestore();
+let LOGS=[], SUB='day', DAY='';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('id-ID');
+const rp=n=>'Rp'+Math.round(n||0).toLocaleString('id-ID');
+const ACT={so:'Sales Order',visit:'Visit',sample:'Sample Merchant',ds:'Direct Selling'};
+const CH={gym:'Gym & Sport',horeka:'Horeka'};
+const DOW=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+const dlabel=d=>{const x=new Date(d+'T00:00');return DOW[x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1);};
+const dlong=d=>new Date(d+'T00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'short',year:'numeric'});
+const ordQty=l=>(l.items||[]).reduce((s,i)=>s+(+i.order||0),0);
+const ordVal=l=>(l.items||[]).reduce((s,i)=>s+(+i.subtotal||(+i.order||0)*(+i.price||0)),0);
+const avail=l=>(l.items||[]).filter(i=>i.available).length;
+const key=s=>String(s||'').trim().toUpperCase();
+
+function checkPin(){
+  if($('pin-input').value===PASS){ try{sessionStorage.setItem(KEY,'1')}catch(e){} enter(); }
+  else { $('pin-err').textContent='Password salah, coba lagi.'; $('pin-input').value=''; }
+}
+function enter(){ $('pin-screen').classList.add('hidden'); $('app').classList.add('visible'); load(); }
+try{ if(sessionStorage.getItem(KEY)==='1') enter(); }catch(e){}
+
+function load(){
+  $('tb').innerHTML='<tr><td style="padding:20px;color:var(--t3)">Memuat data…</td></tr>';
+  db.collection('special_channel_logs').onSnapshot(snap=>{
+    LOGS=snap.docs.map(d=>{const x=d.data();delete x.photoDisplay;delete x.photoComp;return {_id:d.id,...x};}).filter(l=>l.date);
+    const months=[...new Set(LOGS.map(l=>l.date.slice(0,7)))].sort().reverse();
+    const cur=$('f-month').value;
+    $('f-month').innerHTML='<option value="">Semua bulan</option>'+months.map(m=>`<option value="${m}">${new Date(m+'-01T00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</option>`).join('');
+    $('f-month').value=cur||months[0]||'';
+    const mds=[...new Set(LOGS.map(l=>l.mds).filter(Boolean))].sort(), cm=$('f-mds').value;
+    $('f-mds').innerHTML='<option value="">Semua MDS</option>'+mds.map(m=>`<option>${esc(m)}</option>`).join('');$('f-mds').value=cm;
+    $('nb').textContent=LOGS.length;
+    render();
+  },e=>{$('tb').innerHTML=`<tr><td style="padding:20px;color:var(--red)">Gagal memuat: ${esc(e.message)}</td></tr>`;});
+}
+function rows(){
+  const m=$('f-month').value,md=$('f-mds').value,ch=$('f-ch').value;
+  return LOGS.filter(l=>(!m||l.date.startsWith(m))&&(!md||l.mds===md)&&(!ch||l.channel===ch));
+}
+function byDay(r){
+  const g={};r.forEach(l=>(g[l.date]=g[l.date]||[]).push(l));
+  return Object.keys(g).sort().map(d=>{const a=g[d];return {d,n:a.length,gym:a.filter(l=>l.channel==='gym').length,hor:a.filter(l=>l.channel==='horeka').length,
+    visit:a.filter(l=>l.activity==='visit').length,sample:a.filter(l=>l.activity==='sample').length,ds:a.filter(l=>l.activity==='ds').length,so:a.filter(l=>l.activity==='so').length,
+    av:a.filter(l=>avail(l)>0).length,oq:a.reduce((s,l)=>s+ordQty(l),0),ov:a.reduce((s,l)=>s+ordVal(l),0),ord:a.filter(l=>ordQty(l)>0).length};});
+}
+function setSub(s){SUB=s;['day','detail','outlet','prod'].forEach(k=>$('st-'+k).classList.toggle('on',k===s));render();}
+function pickDay(d){DAY=d;setSub('detail');}
+
+function render(){
+  const r=rows(),days=byDay(r);
+  const outlets=new Set(r.map(l=>key(l.outlet))).size, ord=r.filter(l=>ordQty(l)>0).length, val=r.reduce((s,l)=>s+ordVal(l),0);
+  $('k-visit').textContent=fmt(r.length);$('k-visit-s').textContent=days.length?`${days.length} hari kerja · ${(r.length/days.length).toLocaleString('id-ID',{maximumFractionDigits:1})}/hari`:'—';
+  $('k-outlet').textContent=fmt(outlets);$('k-outlet-s').textContent=`${r.filter(l=>l.channel==='gym').length} gym · ${r.filter(l=>l.channel==='horeka').length} horeka visit`;
+  $('k-ord').textContent=fmt(ord);$('k-ord-s').textContent=`${fmt(r.reduce((s,l)=>s+ordQty(l),0))} pcs`;
+  $('k-val').textContent=rp(val);$('k-val-s').textContent=`${r.filter(l=>l.activity==='sample').length} sample · ${r.filter(l=>l.activity==='ds').length} direct selling`;
+  if(!DAY||!days.some(x=>x.d===DAY))DAY=days.length?days[days.length-1].d:'';
+  // chart
+  const mx=Math.max(1,...days.map(x=>x.n));
+  $('chart').innerHTML=days.map(x=>`<div class="sp-col${x.d===DAY?' sel':''}" onclick="pickDay('${x.d}')" title="${dlong(x.d)}: ${x.n} visit (Gym ${x.gym}, Horeka ${x.hor})">
+    <div class="n">${x.n}</div><div class="b bh" style="height:${x.hor/mx*120}px"></div><div class="b bg" style="height:${x.gym/mx*120}px;border-radius:${x.hor?0:'4px 4px'} 0 0"></div><div class="d">${dlabel(x.d)}</div></div>`).join('')||'<div style="color:var(--t3);padding:20px">Belum ada visit</div>';
+  $('f-day').innerHTML=days.map(x=>`<option value="${x.d}">${dlong(x.d)} (${x.n} visit)</option>`).join('');$('f-day').value=DAY;
+  $('day-bar').style.display=SUB==='detail'?'':'none';
+  const th=$('th'),tb=$('tb'),tf=$('tf');tf.textContent='';
+  if(SUB==='day'){
+    th.innerHTML='<tr><th>Tanggal</th><th class="num">Visit</th><th class="num">Gym</th><th class="num">Horeka</th><th class="num">Visit</th><th class="num">Sample</th><th class="num">Direct Selling</th><th class="num">Sales Order</th><th class="num">Produk Ada</th><th class="num">Order</th><th class="num">Pcs</th><th class="num">Nilai</th></tr>';
+    const S=k=>days.reduce((s,x)=>s+x[k],0);
+    tb.innerHTML=days.slice().reverse().map(x=>`<tr class="pick${x.d===DAY?' sel':''}" onclick="pickDay('${x.d}')"><td>${dlong(x.d)}</td><td class="num"><b>${x.n}</b></td><td class="num">${x.gym}</td><td class="num">${x.hor}</td><td class="num">${x.visit}</td><td class="num">${x.sample}</td><td class="num">${x.ds}</td><td class="num">${x.so}</td><td class="num">${x.av}</td><td class="num">${x.ord}</td><td class="num">${fmt(x.oq)}</td><td class="num">${x.ov?rp(x.ov):'–'}</td></tr>`).join('')
+      +(days.length?`<tr class="sp-tot"><td>Total (${days.length} hari)</td><td class="num">${S('n')}</td><td class="num">${S('gym')}</td><td class="num">${S('hor')}</td><td class="num">${S('visit')}</td><td class="num">${S('sample')}</td><td class="num">${S('ds')}</td><td class="num">${S('so')}</td><td class="num">${S('av')}</td><td class="num">${S('ord')}</td><td class="num">${fmt(S('oq'))}</td><td class="num">${rp(S('ov'))}</td></tr>`:'<tr><td style="padding:20px;color:var(--t3)">Belum ada visit</td></tr>');
+  } else if(SUB==='detail'){
+    const a=r.filter(l=>l.date===DAY).sort((x,y)=>(x.createdAt?.seconds||0)-(y.createdAt?.seconds||0));
+    th.innerHTML='<tr><th>#</th><th>Outlet</th><th>Channel</th><th>Activity</th><th>PIC</th><th>Produk Ada</th><th>Order</th><th class="num">Nilai</th><th>Catatan</th><th>Lokasi</th></tr>';
+    tb.innerHTML=a.map((l,i)=>`<tr><td>${i+1}</td><td><b>${esc(l.outlet)}</b><div style="font-size:11px;color:var(--t3)">${esc(l.mds||'')}</div></td><td><span class="sp-tag ${l.channel==='gym'?'sp-gym':'sp-hor'}">${CH[l.channel]||esc(l.channel)}</span></td><td>${ACT[l.activity]||esc(l.activity)}</td>
+      <td>${esc(l.pic||'')}<div style="font-size:11px;color:var(--t3)">${esc(l.picRole||'')} ${esc(l.picPhone||'')}</div></td>
+      <td style="font-size:11px">${(l.items||[]).filter(i=>i.available).map(i=>esc(i.name)).join('<br>')||'–'}</td>
+      <td style="font-size:11px">${(l.items||[]).filter(i=>i.order>0).map(i=>esc(i.name)+' × '+i.order).join('<br>')||'–'}</td>
+      <td class="num">${ordVal(l)?rp(ordVal(l)):'–'}</td><td class="sp-notes" style="font-size:12px">${esc(l.notes||'')}</td>
+      <td>${l.gps?`<a href="https://maps.google.com/?q=${l.gps.lat},${l.gps.lng}" target="_blank" rel="noopener">🗺️</a>`:''}</td></tr>`).join('')||'<tr><td style="padding:20px;color:var(--t3)">Tidak ada visit di tanggal ini</td></tr>';
+    tf.textContent=a.length?`${dlong(DAY)} · ${a.length} visit · ${a.filter(l=>ordQty(l)>0).length} order · ${rp(a.reduce((s,l)=>s+ordVal(l),0))}`:'';
+  } else if(SUB==='outlet'){
+    const g={};r.forEach(l=>{const k=key(l.outlet);(g[k]=g[k]||{name:l.outlet,ch:l.channel,v:[]}).v.push(l);});
+    const list=Object.values(g).sort((a,b)=>b.v.length-a.v.length||a.name.localeCompare(b.name));
+    th.innerHTML='<tr><th>Outlet</th><th>Channel</th><th class="num">Visit</th><th>Terakhir</th><th>Activity terakhir</th><th class="num">Pcs</th><th class="num">Nilai Order</th><th>PIC</th></tr>';
+    tb.innerHTML=list.map(o=>{const last=o.v.slice().sort((a,b)=>b.date.localeCompare(a.date))[0];return `<tr><td><b>${esc(o.name)}</b></td><td><span class="sp-tag ${o.ch==='gym'?'sp-gym':'sp-hor'}">${CH[o.ch]||''}</span></td><td class="num">${o.v.length}</td><td>${dlabel(last.date)}</td><td>${ACT[last.activity]||''}</td><td class="num">${fmt(o.v.reduce((s,l)=>s+ordQty(l),0))}</td><td class="num">${(()=>{const t=o.v.reduce((s,l)=>s+ordVal(l),0);return t?rp(t):'–'})()}</td><td style="font-size:12px">${esc(last.pic||'')} <span style="color:var(--t3)">${esc(last.picRole||'')}</span></td></tr>`;}).join('')||'<tr><td style="padding:20px;color:var(--t3)">Belum ada visit</td></tr>';
+    tf.textContent=`${list.length} outlet unik · ${list.filter(o=>o.v.length>1).length} dikunjungi lebih dari sekali`;
+  } else {
+    const p={};r.forEach(l=>(l.items||[]).forEach(i=>{const x=p[i.name]=p[i.name]||{n:i.name,cat:i.cat||'',av:0,oo:0,q:0,v:0};if(i.available)x.av++;if(i.order>0){x.oo++;x.q+=+i.order;x.v+=+i.subtotal||(+i.order)*(+i.price||0);}}));
+    const list=Object.values(p).sort((a,b)=>b.v-a.v||b.q-a.q||b.av-a.av);
+    th.innerHTML='<tr><th>Produk</th><th>Kategori</th><th class="num">Ada di outlet (visit)</th><th class="num">Outlet order</th><th class="num">Pcs</th><th class="num">Nilai</th></tr>';
+    tb.innerHTML=list.map(x=>`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.cat)}</td><td class="num">${x.av}</td><td class="num">${x.oo}</td><td class="num">${fmt(x.q)}</td><td class="num">${x.v?rp(x.v):'–'}</td></tr>`).join('')||'<tr><td style="padding:20px;color:var(--t3)">Belum ada data produk</td></tr>';
+  }
+}
+</script>
+</body>
+</html>
