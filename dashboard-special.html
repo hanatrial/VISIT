@@ -122,10 +122,41 @@ function checkPin(){
 function enter(){ $('pin-screen').classList.add('hidden'); $('app').classList.add('visible'); load(); }
 try{ if(sessionStorage.getItem(KEY)==='1') enter(); }catch(e){}
 
-function load(){
+let LOADED=false;
+// Firestore REST with a field mask: skips the photos, so it loads in a second instead of ~15s
+const FIELDS=['date','mds','activity','channel','outlet','address','gps','pic','picRole','picPhone','items','notes','createdAt'];
+function fsVal(v){
+  if(!v)return null;
+  if('stringValue' in v)return v.stringValue;
+  if('integerValue' in v)return +v.integerValue;
+  if('doubleValue' in v)return v.doubleValue;
+  if('booleanValue' in v)return v.booleanValue;
+  if('nullValue' in v)return null;
+  if('timestampValue' in v)return {seconds:Date.parse(v.timestampValue)/1000};
+  if('mapValue' in v){const o={},f=v.mapValue.fields||{};for(const k in f)o[k]=fsVal(f[k]);return o;}
+  if('arrayValue' in v)return (v.arrayValue.values||[]).map(fsVal);
+  return null;
+}
+async function fetchLogs(){
+  const url='https://firestore.googleapis.com/v1/projects/mds-visit/databases/(default)/documents:runQuery?key=AIzaSyCtYc8uZICLzQrA1b7l00Yo_9V_rqNVOu0';
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'special_channel_logs'}],select:{fields:FIELDS.map(f=>({fieldPath:f}))}}})});
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const out=await res.json();
+  return out.filter(x=>x.document).map(x=>{const f=x.document.fields||{},o={_id:x.document.name.split('/').pop()};for(const k in f)o[k]=fsVal(f[k]);return o;});
+}
+async function load(){
   $('tb').innerHTML='<tr><td style="padding:20px;color:var(--t3)">Memuat data…</td></tr>';
-  db.collection('special_channel_logs').onSnapshot(snap=>{
-    LOGS=snap.docs.map(d=>{const x=d.data();delete x.photoDisplay;delete x.photoComp;return {_id:d.id,...x};}).filter(l=>l.date);
+  try{ apply(await fetchLogs()); }
+  catch(e){
+    // fallback: normal SDK read (slower, includes photos)
+    try{ const snap=await db.collection('special_channel_logs').get(); apply(snap.docs.map(d=>{const x=d.data();delete x.photoDisplay;delete x.photoComp;return {_id:d.id,...x};})); }
+    catch(e2){ $('tb').innerHTML=`<tr><td style="padding:20px;color:var(--red)">Gagal memuat: ${esc(e2.message)}</td></tr>`; return; }
+  }
+  setTimeout(load,60000); // refresh every minute
+}
+function apply(list){
+  {
+    LOGS=list.filter(l=>l.date);LOADED=true;
     const months=[...new Set(LOGS.map(l=>l.date.slice(0,7)))].sort().reverse();
     const cur=$('f-month').value;
     $('f-month').innerHTML='<option value="">Semua bulan</option>'+months.map(m=>`<option value="${m}">${new Date(m+'-01T00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</option>`).join('');
@@ -134,7 +165,7 @@ function load(){
     $('f-mds').innerHTML='<option value="">Semua MDS</option>'+mds.map(m=>`<option>${esc(m)}</option>`).join('');$('f-mds').value=cm;
     $('nb').textContent=LOGS.length;
     render();
-  },e=>{$('tb').innerHTML=`<tr><td style="padding:20px;color:var(--red)">Gagal memuat: ${esc(e.message)}</td></tr>`;});
+  }
 }
 function rows(){
   const m=$('f-month').value,md=$('f-mds').value,ch=$('f-ch').value;
@@ -150,6 +181,7 @@ function setSub(s){SUB=s;['day','detail','outlet','prod'].forEach(k=>$('st-'+k).
 function pickDay(d){DAY=d;setSub('detail');}
 
 function render(){
+  if(!LOADED){$('tb').innerHTML='<tr><td style="padding:20px;color:var(--t3)">Memuat data…</td></tr>';return;}
   const r=rows(),days=byDay(r);
   const outlets=new Set(r.map(l=>key(l.outlet))).size, ord=r.filter(l=>ordQty(l)>0).length, val=r.reduce((s,l)=>s+ordVal(l),0);
   $('k-visit').textContent=fmt(r.length);$('k-visit-s').textContent=days.length?`${days.length} hari kerja · ${(r.length/days.length).toLocaleString('id-ID',{maximumFractionDigits:1})}/hari`:'—';
