@@ -143,8 +143,8 @@ function paintAreaHead(pi){
   if(h2)h2.textContent='2. Peta vektor per kecamatan: '+(AR.before?'bulan lalu vs bulan berjalan':'bulan berjalan');
 }
 function hc(p,i){let k=HB.findIndex(x=>p<x[0]);if(i===14)k=HB.length-1-k;const b=HB[k];return 'background:'+b[1]+';color:'+b[2];}
-function colsOf(M){return [14,1,3,4,5,6,7,8,9,10,11,12,13];} // Jeruk Peras dan ASO digabung jadi satu kolom (Peras + ASO) di semua area
-function grpHead(cols){const ns=cols.filter(i=>i<=6||i===14).length;return '<th></th><th class="grp gn" colspan="'+ns+'">NutriSari</th><th class="grp gh" colspan="'+(cols.length-ns)+'">HI LO</th>';}
+function colsOf(M){return [14,1,3,15,4,5,6,7,8,9,10,11,12,13].filter(i=>i<D.fokus.length);} // Jeruk Peras dan ASO digabung jadi satu kolom (Peras + ASO) di semua area
+function grpHead(cols){const ns=cols.filter(i=>i<=6||i>=14).length;return '<th></th><th class="grp gn" colspan="'+ns+'">NutriSari</th><th class="grp gh" colspan="'+(cols.length-ns)+'">HI LO</th>';}
 function renderHeat(pi){
   const M=maps[pi],P=M.P,names=M.sel?[M.sel]:M.names;
   if(M.sel){renderHeatKec(pi);return;}

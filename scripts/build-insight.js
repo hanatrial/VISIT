@@ -24,6 +24,7 @@ const PATS=[/JERUK PERAS/,/^NS .*(LEMON|LYCHEE|BLACKCURRANT|PEACH|ORANGE|APPLE) 
 const OTHER={NUTRISARI:6,'HI LO':13};
 const FOKUS=GR.flatMap(g=>g[1]);
 FOKUS.push('Peras + ASO'); // indeks 14: visit yang menjual Jeruk Peras atau ASO (dipakai Gorontalo)
+FOKUS.push('Milky Mango'); // indeks 15: ditambah di belakang supaya indeks lama tidak bergeser
 
 const iso=v=>new Date(Date.UTC(1899,11,30)+v*864e5).toISOString().slice(0,10);
 const parse=s=>{const m=/^(-?\d+\.\d+), ?(-?\d+\.\d+)$/.exec(s||'');return m?[+m[1],+m[2]]:null;};
@@ -231,6 +232,7 @@ function buildArea(A,live,stat,db,o){
     if(!h.xy)h.xy=r['Koordinat Call'];
     let hit=false;
     PATS.forEach((p,gi)=>{if(p&&(typeof p==='function'?p(nm):p.test(nm))){h.g.add(gi);hit=true;}});
+    if(/MILKY MANGO/.test(nm)){h.g.add(15);hit=true;} // punya kolom sendiri, tidak masuk NS Lainnya
     if(!hit&&OTHER[r.Brand]!==undefined)h.g.add(OTHER[r.Brand]);
     if(h.g.has(0)||h.g.has(2))h.g.add(14);
   }
