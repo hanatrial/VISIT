@@ -401,7 +401,8 @@ async function loadData(){
   }
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('insight-sw.js').catch(()=>{});
-loadData().then(d=>{D=d;init();initLock();initPending();}).catch(e=>{document.getElementById('sub').textContent='Gagal memuat data: '+e.message;});
+// halaman hanya menampilkan area Makassar (tab Sulawesi Selatan); data area lain tetap dihitung dan tersimpan
+loadData().then(d=>{d.prov={'Sulawesi Selatan':d.prov['Sulawesi Selatan']};D=d;init();document.getElementById('tabs').style.display='none';initLock();initPending();}).catch(e=>{document.getElementById('sub').textContent='Gagal memuat data: '+e.message;});
 </script>
 </body>
 </html>
