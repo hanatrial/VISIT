@@ -214,14 +214,15 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm){
   const ms=new Set([cmpCm,cmpPm]),ord=rows.filter(r=>Number.isFinite(r.Tanggal)&&ms.has(monthOf(r.Tanggal))&&r.Value>0).map(r=>({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call']),mt:/MATCHA/.test(String(r['Nama Item']||'').toUpperCase()),v:r.Value})).filter(r=>r.p&&r.k);
   const out=[];
   for(const L of list){
-    const cy=Math.cos(L.lat*Math.PI/180),per={},all=new Set(),mat=new Set();let omz=0;
+    const cy=Math.cos(L.lat*Math.PI/180),per={},all=new Set(),mat=new Set(),kd={};let omz=0;
     for(const r of ord){
       const d=Math.hypot((r.p[0]-L.lat)*111320,(r.p[1]-L.lon)*111320*cy);
       if(d>R)continue;
-      const a=per[r.m]||(per[r.m]={k:new Set(),v:0});a.k.add(r.k);a.v+=r.v;all.add(r.k);omz+=r.v;if(r.mt)mat.add(r.k);
+      const a=per[r.m]||(per[r.m]={k:new Set(),v:0});a.k.add(r.k);a.v+=r.v;all.add(r.k);omz+=r.v;if(r.mt)mat.add(r.k);const q=kd[r.k]||(kd[r.k]={n:r.k,v:0,mt:0,m:r.m});q.v+=r.v;if(r.mt)q.mt+=r.v;
     }
     const top=Object.entries(per).sort((x,y)=>y[1].k.size-x[1].k.size||y[1].v-x[1].v)[0];
-    out.push({n:L.n,mds:top?top[0]:null,order:all.size,matcha:mat.size,omz:Math.round(omz),lat:L.lat,lon:L.lon});
+    out.push({n:L.n,mds:top?top[0]:null,order:all.size,matcha:mat.size,omz:Math.round(omz),lat:L.lat,lon:L.lon,
+      kedai:Object.values(kd).sort((x,y)=>(y.mt>0)-(x.mt>0)||y.v-x.v).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m])});
   }
   return{months:[cmpPm,cmpCm],radius:R,rows:out};
 }

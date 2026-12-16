@@ -136,14 +136,14 @@ function renderPasar(){
   if(!PS||!PS.rows||!PS.rows.length){box.innerHTML='<p class="note">Data pasar belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';return;}
   const g={};PS.rows.forEach(r=>{(g[r.mds||'-']=g[r.mds||'-']||[]).push(r);});
   const names=Object.keys(g).sort((x,y)=>g[y].reduce((a,r)=>a+r.order,0)-g[x].reduce((a,r)=>a+r.order,0));
-  let h='<p class="note">Kedai yang order dalam radius '+PS.radius+' m dari titik pasar, '+esc(PS.months.map(mlab).join(' + '))+', semua MDS digabung. Kedai Matcha = kedai yang order HI LO Drink Creamy Matcha. Satu pasar dicatat ke MDS dengan kedai order terbanyak. Titik pasar diperkirakan dari koordinat kedai di sekitarnya. Klik nama MDS untuk melihat pasarnya.</p>';
+  let h='<p class="note">Kedai yang order dalam radius '+PS.radius+' m dari titik pasar, '+esc(PS.months.map(mlab).join(' + '))+', semua MDS digabung. Kedai Matcha = kedai yang order HI LO Drink Creamy Matcha. Satu pasar dicatat ke MDS dengan kedai order terbanyak. Titik pasar diperkirakan dari koordinat kedai di sekitarnya. Klik nama MDS untuk melihat pasarnya, lalu klik nama pasar untuk melihat daftar kedainya.</p>';
   const open=(()=>{try{return JSON.parse(localStorage.getItem('insight-pasar-open')||'[]');}catch(e){return [];}})();
   names.forEach(m=>{
     const L=g[m].sort((x,y)=>y.order-x.order),to=L.reduce((a,r)=>a+r.order,0),tm=L.reduce((a,r)=>a+r.matcha,0);
     h+='<details class="pmds" data-m="'+esc(m)+'"'+(open.includes(m)?' open':'')+' style="background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:0 14px">'+
       '<summary style="cursor:pointer;padding:12px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>'+esc(m)+'</b><span class="n">'+L.length+' pasar &middot; '+to+' kedai order &middot; '+tm+' kedai Matcha</span></summary>'+
       '<table style="margin:0 0 12px"><tr><th style="text-align:left">Pasar</th><th style="width:130px">Kedai order</th><th style="width:170px">Kedai order Matcha</th></tr>'+
-      L.map(r=>'<tr><td style="text-align:left">'+esc(r.n)+'</td><td style="text-align:center">'+r.order+'</td><td style="text-align:center">'+r.matcha+'</td></tr>').join('')+
+      L.map(r=>'<tr style="vertical-align:top"><td style="text-align:left">'+(r.kedai&&r.kedai.length?'<details class="pk"><summary style="cursor:pointer">'+esc(r.n)+'</summary><div class="n" style="margin:6px 0 4px">Kedai yang order (<span style="color:#b45309">&#9679;</span> = order Matcha):</div><ul style="margin:0 0 6px;padding-left:18px">'+r.kedai.map(k=>'<li>'+(k[2]?'<span style="color:#b45309">&#9679;</span> ':'')+esc(k[0])+' <span class="n">Rp '+k[1].toLocaleString('id-ID')+(k[3]&&k[3]!==r.mds?' &middot; '+esc(k[3]):'')+'</span></li>').join('')+'</ul></details>':esc(r.n))+'</td><td style="text-align:center">'+r.order+'</td><td style="text-align:center">'+r.matcha+'</td></tr>').join('')+
       (L.length>1?'<tr><td style="text-align:left"><b>Total</b></td><td style="text-align:center"><b>'+to+'</b></td><td style="text-align:center"><b>'+tm+'</b></td></tr>':'')+'</table></details>';
   });
   box.innerHTML=h;
