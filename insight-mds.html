@@ -142,7 +142,7 @@ function renderPasar(){
   const draw=()=>{
     let h='<div class="chips"><span class="n">Filter MDS:</span><button class="chip" aria-pressed="'+(sel===null)+'" data-m="">Semua MDS</button>'+
       names.map(n=>'<button class="chip" aria-pressed="'+(sel===n)+'" data-m="'+esc(n)+'"><span class="sw" style="background:'+warna(n)+';width:9px;height:9px;display:inline-block;margin-right:6px"></span>'+esc(n)+'<span class="c"> '+(cnt[n]||0)+'</span></button>').join('')+'</div>'+
-      '<p class="note">Kedai yang order dalam radius '+PS.radius+' m dari titik pasar, '+esc(PS.months.map(mlab).join(' + '))+', semua MDS digabung. Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di pasar itu. Kedai Matcha = kedai yang order HI LO Drink Creamy Matcha. Daftar kedai bersifat tetap: semua kedai yang pernah dikunjungi atau order di sekitar pasar (data arsip), jadi nama kedai tidak hilang walau bulan ini belum order. Matcha dan varian dihitung dari order dua bulan terakhir. Klik nama pasar untuk melihat tabel kedainya.</p>';
+      '<p class="note">Radius '+PS.radius+' m dari titik pasar, semua MDS digabung. Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di pasar itu. Kedai Matcha = kedai yang order HI LO Drink Creamy Matcha. Daftar kedai bersifat tetap: semua kedai yang pernah dikunjungi atau order di sekitar pasar (data arsip), jadi nama kedai tidak hilang walau bulan ini belum order. Order, Matcha, dan varian dihitung dari order bulan berjalan saja ('+esc(PS.months.map(mlab).join(' + '))+') sesuai tarikan Call. Klik nama pasar untuk melihat tabel kedainya.</p>';
     const L=PS.rows.filter(r=>!sel||r.mds===sel).sort((x,y)=>y.order-x.order);
     if(!L.length)h+='<p class="note">Tidak ada pasar untuk MDS ini.</p>';
     else{
@@ -150,15 +150,34 @@ function renderPasar(){
       L.forEach(r=>{
         const K=r.kedai||[],ym=K.filter(k=>k[2]).length;
         h+='<details class="pk" data-k="'+esc(r.n)+'"'+(open.includes(r.n)?' open':'')+' style="background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:0 14px"><summary style="cursor:pointer;padding:12px 0;display:grid;grid-template-columns:1fr 90px 110px;gap:8px;align-items:center"><span><b>'+esc(r.n)+'</b> '+(sel?'':'<span class="n"><span class="sw" style="background:'+warna(r.mds)+';width:9px;height:9px;display:inline-block;margin-right:4px"></span>'+esc(r.mds||'-')+'</span>')+'</span><span style="text-align:center">'+K.length+'</span><span style="text-align:center">'+ym+'</span></summary>'+
-          (K.length?'<div style="overflow-x:auto;padding-bottom:12px"><table class="ptb" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="background:var(--bg)"><th style="text-align:left;padding:6px 8px;border:1px solid var(--line)">Nama kedai</th><th style="padding:6px 8px;border:1px solid var(--line);width:110px">Sudah order Matcha</th><th style="text-align:left;padding:6px 8px;border:1px solid var(--line)">Varian order</th><th style="padding:6px 8px;border:1px solid var(--line);width:80px">Jml varian order</th></tr>'+
+          '<div class="pmap" style="height:340px;border-radius:8px;border:1px solid var(--line);background:#e8eeea;margin:0 0 6px"></div><div class="n" style="margin:0 0 10px"><span style="color:#16a34a">&#9679;</span> sudah order Matcha &nbsp; <span style="color:#94a3b8">&#9679;</span> belum &nbsp; &middot; titik makin besar = varian order makin banyak &middot; lingkaran putus-putus = radius '+PS.radius+' m</div>'+(K.length?'<div style="overflow-x:auto;padding-bottom:12px"><table class="ptb" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="background:var(--bg)"><th style="text-align:left;padding:6px 8px;border:1px solid var(--line)">Nama kedai</th><th style="padding:6px 8px;border:1px solid var(--line);width:110px">Sudah order Matcha</th><th style="text-align:left;padding:6px 8px;border:1px solid var(--line)">Varian order</th><th style="padding:6px 8px;border:1px solid var(--line);width:80px">Jml varian order</th></tr>'+
             K.map(k=>{const V=k[4]||[];return '<tr style="vertical-align:top"><td style="text-align:left;padding:6px 8px;border:1px solid var(--line)">'+esc(k[0])+(k[3]&&k[3]!==r.mds?' <span class="n">&middot; '+esc(k[3])+'</span>':'')+'</td><td style="text-align:center;padding:6px 8px;border:1px solid var(--line);font-weight:600;color:'+(k[2]?'#15803d':'var(--mute)')+'">'+(k[2]?'Yes':'No')+'</td><td style="text-align:left;padding:6px 8px;border:1px solid var(--line)">'+(V.length?esc(V.join(', ')):'-')+'</td><td style="text-align:center;padding:6px 8px;border:1px solid var(--line)">'+V.length+'</td></tr>';}).join('')+'</table></div>':'<div class="n" style="padding-bottom:10px">Daftar kedai belum tersedia.</div>')+'</details>';
       });
     }
     box.innerHTML=h;
     box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{sel=b.dataset.m||null;draw();});
+    box.querySelectorAll('details.pk').forEach(d=>{d.addEventListener('toggle',()=>{if(d.open)pasarMap(d,PS);});if(d.open)pasarMap(d,PS);});
   };
   draw();
   box.addEventListener('toggle',()=>{try{localStorage.setItem('insight-pasar-open',JSON.stringify([...box.querySelectorAll('details[open]')].map(d=>d.dataset.k)));}catch(e){}},true);
+}
+/* peta per pasar: batas kecamatan (vektor), lingkaran radius, titik kedai (hijau = sudah Matcha, besar = banyak varian). Dibuat saat pasar dibuka. */
+function pasarMap(d,PS){
+  const r=PS.rows.find(x=>x.n===d.dataset.k),el=d.querySelector('.pmap');
+  if(!r||!el||typeof L==='undefined')return;
+  if(el._m){setTimeout(()=>el._m.invalidateSize(),50);return;}
+  const m=L.map(el,{zoomSnap:.25,attributionControl:false});el._m=m;
+  const C=[r.lat,r.lon],cy=Math.cos(r.lat*Math.PI/180),dm=(la,lo)=>Math.hypot((la-r.lat)*111320,(lo-r.lon)*111320*cy);
+  const kec=(maps[0]&&maps[0].P.kec)||[];
+  kec.forEach(k=>{if(!k.g.some(pg=>(pg[0]||[]).some(c=>dm(c[1],c[0])<3500)))return;
+    L.polygon(k.g.map(pg=>pg.map(rg=>rg.map(c=>[c[1],c[0]]))),{weight:1,color:'#9aa9a3',fillColor:'#dbe4df',fillOpacity:.35}).bindTooltip(k.n,{sticky:true}).addTo(m);});
+  const dLa=PS.radius/111320,dLo=PS.radius/(111320*cy),bd=L.latLngBounds([[r.lat-dLa,r.lon-dLo],[r.lat+dLa,r.lon+dLo]]);
+  L.circle(C,{radius:PS.radius,weight:1.5,color:'#235347',dashArray:'6 5',fillOpacity:0}).addTo(m);
+  m.fitBounds(bd.pad(.08));
+  (r.kedai||[]).forEach(k=>{if(k[5]==null)return;const V=(k[4]||[]).length;
+    L.circleMarker([k[5],k[6]],{radius:Math.min(18,3+V*0.8),weight:1,color:k[2]?'#166534':'#64748b',fillColor:k[2]?'#16a34a':'#94a3b8',fillOpacity:k[2]?.85:.6}).bindTooltip(esc(k[0])+' &middot; '+V+' varian'+(k[2]?' &middot; sudah Matcha':''),{sticky:true}).addTo(m);});
+  L.circleMarker(C,{radius:6,weight:2,color:'#0b2b26',fillColor:'#fff',fillOpacity:1}).bindTooltip('Pasar '+esc(r.n)).addTo(m);
+  setTimeout(()=>{m.invalidateSize();m.fitBounds(bd.pad(.08));},80);
 }
 function setView(v){
   const ps=v==='pasar';

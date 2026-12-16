@@ -214,8 +214,8 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm){
   for(const p of PICS){if(!db||!db.pics[p])continue;const ex=dbExtra(db,p);
     for(const r of ex.ord)if(!seen.ord.has(r['ID Order'])){seen.ord.add(r['ID Order']);rows.ord.push(r);}
     for(const r of ex.mer)if(!seen.mer.has(r['ID Merch'])){seen.mer.add(r['ID Merch']);rows.mer.push(r);}}
-  const ms=new Set([cmpCm,cmpPm]);
-  // order dua bulan terakhir: dasar angka kedai order, kedai Matcha, dan varian
+  const ms=new Set([cmpCm]);
+  // order bulan berjalan (sesuai tarikan Call): dasar angka kedai order, kedai Matcha, dan varian
   const ord=rows.ord.filter(r=>Number.isFinite(r.Tanggal)&&ms.has(monthOf(r.Tanggal))&&r.Value>0).map(r=>({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call']),mt:/MATCHA/.test(String(r['Nama Item']||'').toUpperCase()),v:r.Value,i:varian(r['Nama Item'])})).filter(r=>r.p&&r.k);
   // daftar kedai permanen: semua kedai yang pernah dikunjungi atau order di sekitar pasar (seluruh arsip), supaya nama kedai tidak hilang walau bulan ini belum order
   const jejak=[];
@@ -227,18 +227,18 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm){
     const per={},all=new Set(),mat=new Set(),kd={};let omz=0;
     for(const r of jejak){
       if(!r.p||!r.k||dist(r.p)>R)continue;
-      const q=kd[r.k]||(kd[r.k]={n:r.k,v:0,mt:0,m:r.m,vs:new Set()});
+      const q=kd[r.k]||(kd[r.k]={n:r.k,v:0,mt:0,m:r.m,vs:new Set(),p:r.p});
     }
     for(const r of ord){
       if(dist(r.p)>R)continue;
       const a=per[r.m]||(per[r.m]={k:new Set(),v:0});a.k.add(r.k);a.v+=r.v;all.add(r.k);omz+=r.v;if(r.mt)mat.add(r.k);
-      const q=kd[r.k]||(kd[r.k]={n:r.k,v:0,mt:0,m:r.m,vs:new Set()});q.v+=r.v;if(r.mt)q.mt+=r.v;if(r.i)q.vs.add(r.i);
+      const q=kd[r.k]||(kd[r.k]={n:r.k,v:0,mt:0,m:r.m,vs:new Set(),p:r.p});q.v+=r.v;if(r.mt)q.mt+=r.v;if(r.i)q.vs.add(r.i);
     }
     const top=Object.entries(per).sort((x,y)=>y[1].k.size-x[1].k.size||y[1].v-x[1].v)[0];
     out.push({n:L.n,mds:top?top[0]:null,order:all.size,matcha:mat.size,omz:Math.round(omz),lat:L.lat,lon:L.lon,total:Object.keys(kd).length,
-      kedai:Object.values(kd).sort((x,y)=>(y.mt>0)-(x.mt>0)||y.vs.size-x.vs.size||y.v-x.v||x.n.localeCompare(y.n)).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m,[...x.vs].sort()])});
+      kedai:Object.values(kd).sort((x,y)=>(y.mt>0)-(x.mt>0)||y.vs.size-x.vs.size||y.v-x.v||x.n.localeCompare(y.n)).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m,[...x.vs].sort(),+x.p[0].toFixed(5),+x.p[1].toFixed(5)])});
   }
-  return{months:[cmpPm,cmpCm],radius:R,rows:out};
+  return{months:[cmpCm],radius:R,rows:out};
 }
 /* satu area = satu PIC; prov menentukan batas kecamatan, potensi, dan bbox koordinat */
 function buildArea(A,live,stat,db,o){
