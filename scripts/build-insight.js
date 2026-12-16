@@ -207,22 +207,36 @@ function buildInsight(XLSX,wb,stat,db,opts){
 }
 /* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
    Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di radius itu. Daftar pasar = stat.pasar (insight-static.json). */
+const varian=n=>String(n||'').toUpperCase().replace(/^HI ?LO /,'HILO ').replace(/\s+\d+[A-Z]*X\d+[A-Z]*(X\d+G)?$/,'').replace(/\s+PLS\b.*$/,'').replace(/\s+14GX18PX40S$/,'').replace(/^NS /,'').trim();
 function buildPasar(list,allLive,db,cmpCm,cmpPm){
   if(!list||!list.length)return null;
-  const R=800,rows=allLive.ord.slice(),seen=new Set(rows.map(r=>r['ID Order']));
-  for(const p of PICS){if(!db||!db.pics[p])continue;for(const r of dbExtra(db,p).ord)if(!seen.has(r['ID Order'])){seen.add(r['ID Order']);rows.push(r);}}
-  const ms=new Set([cmpCm,cmpPm]),ord=rows.filter(r=>Number.isFinite(r.Tanggal)&&ms.has(monthOf(r.Tanggal))&&r.Value>0).map(r=>({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call']),mt:/MATCHA/.test(String(r['Nama Item']||'').toUpperCase()),v:r.Value})).filter(r=>r.p&&r.k);
+  const R=800,rows={ord:allLive.ord.slice(),mer:allLive.mer.slice()},seen={ord:new Set(rows.ord.map(r=>r['ID Order'])),mer:new Set(rows.mer.map(r=>r['ID Merch']))};
+  for(const p of PICS){if(!db||!db.pics[p])continue;const ex=dbExtra(db,p);
+    for(const r of ex.ord)if(!seen.ord.has(r['ID Order'])){seen.ord.add(r['ID Order']);rows.ord.push(r);}
+    for(const r of ex.mer)if(!seen.mer.has(r['ID Merch'])){seen.mer.add(r['ID Merch']);rows.mer.push(r);}}
+  const ms=new Set([cmpCm,cmpPm]);
+  // order dua bulan terakhir: dasar angka kedai order, kedai Matcha, dan varian
+  const ord=rows.ord.filter(r=>Number.isFinite(r.Tanggal)&&ms.has(monthOf(r.Tanggal))&&r.Value>0).map(r=>({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call']),mt:/MATCHA/.test(String(r['Nama Item']||'').toUpperCase()),v:r.Value,i:varian(r['Nama Item'])})).filter(r=>r.p&&r.k);
+  // daftar kedai permanen: semua kedai yang pernah dikunjungi atau order di sekitar pasar (seluruh arsip), supaya nama kedai tidak hilang walau bulan ini belum order
+  const jejak=[];
+  for(const r of rows.mer)jejak.push({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call'])});
+  for(const r of rows.ord)jejak.push({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call'])});
   const out=[];
   for(const L of list){
-    const cy=Math.cos(L.lat*Math.PI/180),per={},all=new Set(),mat=new Set(),kd={};let omz=0;
+    const cy=Math.cos(L.lat*Math.PI/180),dist=pt=>Math.hypot((pt[0]-L.lat)*111320,(pt[1]-L.lon)*111320*cy);
+    const per={},all=new Set(),mat=new Set(),kd={};let omz=0;
+    for(const r of jejak){
+      if(!r.p||!r.k||dist(r.p)>R)continue;
+      const q=kd[r.k]||(kd[r.k]={n:r.k,v:0,mt:0,m:r.m,vs:new Set()});
+    }
     for(const r of ord){
-      const d=Math.hypot((r.p[0]-L.lat)*111320,(r.p[1]-L.lon)*111320*cy);
-      if(d>R)continue;
-      const a=per[r.m]||(per[r.m]={k:new Set(),v:0});a.k.add(r.k);a.v+=r.v;all.add(r.k);omz+=r.v;if(r.mt)mat.add(r.k);const q=kd[r.k]||(kd[r.k]={n:r.k,v:0,mt:0,m:r.m});q.v+=r.v;if(r.mt)q.mt+=r.v;
+      if(dist(r.p)>R)continue;
+      const a=per[r.m]||(per[r.m]={k:new Set(),v:0});a.k.add(r.k);a.v+=r.v;all.add(r.k);omz+=r.v;if(r.mt)mat.add(r.k);
+      const q=kd[r.k]||(kd[r.k]={n:r.k,v:0,mt:0,m:r.m,vs:new Set()});q.v+=r.v;if(r.mt)q.mt+=r.v;if(r.i)q.vs.add(r.i);
     }
     const top=Object.entries(per).sort((x,y)=>y[1].k.size-x[1].k.size||y[1].v-x[1].v)[0];
-    out.push({n:L.n,mds:top?top[0]:null,order:all.size,matcha:mat.size,omz:Math.round(omz),lat:L.lat,lon:L.lon,
-      kedai:Object.values(kd).sort((x,y)=>(y.mt>0)-(x.mt>0)||y.v-x.v).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m])});
+    out.push({n:L.n,mds:top?top[0]:null,order:all.size,matcha:mat.size,omz:Math.round(omz),lat:L.lat,lon:L.lon,total:Object.keys(kd).length,
+      kedai:Object.values(kd).sort((x,y)=>(y.mt>0)-(x.mt>0)||y.vs.size-x.vs.size||y.v-x.v||x.n.localeCompare(y.n)).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m,[...x.vs].sort()])});
   }
   return{months:[cmpPm,cmpCm],radius:R,rows:out};
 }
