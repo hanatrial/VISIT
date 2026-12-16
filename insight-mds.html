@@ -129,29 +129,33 @@ Object.keys(D.prov).forEach((prov,pi)=>{
 });
 renderPasar();
 setView((()=>{try{return localStorage.getItem('insight-view')==='pasar'?'pasar':'insight';}catch(e){return 'insight';}})());
-/* Pasar: tampilan sendiri di awal halaman (tombol Insight MDS | Pasar). Daftar utama = pasar; klik pasar untuk pecahan per MDS, klik MDS untuk nama kedainya. */
+/* Pasar: tampilan sendiri di awal halaman (tombol Insight MDS | Pasar). Satu pasar = satu MDS (yang kedai ordernya terbanyak); filter MDS seperti di Insight MDS. */
 function renderPasar(){
   const box=document.getElementById('pas');if(!box)return;
   const PS=D.pasar;
   if(!PS||!PS.rows||!PS.rows.length){box.innerHTML='<p class="note">Data pasar belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';return;}
+  const M0=maps[0],names=M0?M0.names:[...new Set(PS.rows.map(r=>r.mds).filter(Boolean))].sort();
+  const warna=n=>(M0&&M0.warnaMds[n])||'#999';
   const open=(()=>{try{return JSON.parse(localStorage.getItem('insight-pasar-open')||'[]');}catch(e){return [];}})();
-  const cell='style="background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:0 14px"';
-  let h='<p class="note">Kedai yang order dalam radius '+PS.radius+' m dari titik pasar, '+esc(PS.months.map(mlab).join(' + '))+', semua MDS digabung. Kedai Matcha = kedai yang order HI LO Drink Creamy Matcha. Klik nama pasar untuk melihat pecahan per MDS, lalu klik nama MDS untuk melihat daftar kedainya (<span style="color:#b45309">&#9679;</span> = order Matcha).</p>'+
-    '<div class="n" style="display:grid;grid-template-columns:1fr 90px 90px;gap:8px;padding:0 14px 4px"><span>Pasar</span><span style="text-align:center">Kedai order</span><span style="text-align:center">Kedai Matcha</span></div>';
-  PS.rows.slice().sort((x,y)=>y.order-x.order).forEach(r=>{
-    const per={};(r.kedai||[]).forEach(k=>{const m=k[3]||'-';(per[m]=per[m]||[]).push(k);});
-    const ms=Object.keys(per).sort((x,y)=>per[y].length-per[x].length);
-    const key='p:'+r.n;
-    h+='<details class="pk" data-k="'+esc(key)+'"'+(open.includes(key)?' open':'')+' '+cell+'><summary style="cursor:pointer;padding:12px 0;display:grid;grid-template-columns:1fr 90px 90px;gap:8px;align-items:center"><span><b>'+esc(r.n)+'</b> <span class="n">'+esc(r.mds||'-')+'</span></span><span style="text-align:center">'+r.order+'</span><span style="text-align:center">'+r.matcha+'</span></summary><div style="padding:0 0 10px">';
-    if(!ms.length)h+='<div class="n">Daftar kedai belum tersedia.</div>';
-    ms.forEach(m=>{
-      const L=per[m],mk=L.filter(k=>k[2]).length,mkey='m:'+r.n+'|'+m;
-      h+='<details class="pk2" data-k="'+esc(mkey)+'"'+(open.includes(mkey)?' open':'')+' style="border-top:1px solid var(--line)"><summary style="cursor:pointer;padding:8px 0;display:grid;grid-template-columns:1fr 90px 90px;gap:8px;align-items:center"><span>'+esc(m)+'</span><span style="text-align:center">'+L.length+'</span><span style="text-align:center">'+mk+'</span></summary>'+
-        '<ul style="margin:0 0 8px;padding-left:20px">'+L.map(k=>'<li>'+(k[2]?'<span style="color:#b45309">&#9679;</span> ':'')+esc(k[0])+' <span class="n">Rp '+k[1].toLocaleString('id-ID')+'</span></li>').join('')+'</ul></details>';
-    });
-    h+='</div></details>';
-  });
-  box.innerHTML=h;
+  let sel=null;
+  const cnt={};PS.rows.forEach(r=>{cnt[r.mds]=(cnt[r.mds]||0)+1;});
+  const draw=()=>{
+    let h='<div class="chips"><span class="n">Filter MDS:</span><button class="chip" aria-pressed="'+(sel===null)+'" data-m="">Semua MDS</button>'+
+      names.map(n=>'<button class="chip" aria-pressed="'+(sel===n)+'" data-m="'+esc(n)+'"><span class="sw" style="background:'+warna(n)+';width:9px;height:9px;display:inline-block;margin-right:6px"></span>'+esc(n)+'<span class="c"> '+(cnt[n]||0)+'</span></button>').join('')+'</div>'+
+      '<p class="note">Kedai yang order dalam radius '+PS.radius+' m dari titik pasar, '+esc(PS.months.map(mlab).join(' + '))+', semua MDS digabung. Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di pasar itu. Kedai Matcha = kedai yang order HI LO Drink Creamy Matcha. Klik nama pasar untuk melihat daftar kedainya (<span style="color:#b45309">&#9679;</span> = order Matcha).</p>';
+    const L=PS.rows.filter(r=>!sel||r.mds===sel).sort((x,y)=>y.order-x.order);
+    if(!L.length)h+='<p class="note">Tidak ada pasar untuk MDS ini.</p>';
+    else{
+      h+='<div class="n" style="display:grid;grid-template-columns:1fr 90px 90px;gap:8px;padding:0 14px 4px"><span>Pasar</span><span style="text-align:center">Kedai order</span><span style="text-align:center">Kedai Matcha</span></div>';
+      L.forEach(r=>{
+        h+='<details class="pk" data-k="'+esc(r.n)+'"'+(open.includes(r.n)?' open':'')+' style="background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:0 14px"><summary style="cursor:pointer;padding:12px 0;display:grid;grid-template-columns:1fr 90px 90px;gap:8px;align-items:center"><span><b>'+esc(r.n)+'</b> '+(sel?'':'<span class="n"><span class="sw" style="background:'+warna(r.mds)+';width:9px;height:9px;display:inline-block;margin-right:4px"></span>'+esc(r.mds||'-')+'</span>')+'</span><span style="text-align:center">'+r.order+'</span><span style="text-align:center">'+r.matcha+'</span></summary>'+
+          (r.kedai&&r.kedai.length?'<ul style="margin:0 0 10px;padding-left:20px">'+r.kedai.map(k=>'<li>'+(k[2]?'<span style="color:#b45309">&#9679;</span> ':'')+esc(k[0])+' <span class="n">Rp '+k[1].toLocaleString('id-ID')+(k[3]&&k[3]!==r.mds?' &middot; '+esc(k[3]):'')+'</span></li>').join('')+'</ul>':'<div class="n" style="padding-bottom:10px">Daftar kedai belum tersedia.</div>')+'</details>';
+      });
+    }
+    box.innerHTML=h;
+    box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{sel=b.dataset.m||null;draw();});
+  };
+  draw();
   box.addEventListener('toggle',()=>{try{localStorage.setItem('insight-pasar-open',JSON.stringify([...box.querySelectorAll('details[open]')].map(d=>d.dataset.k)));}catch(e){}},true);
 }
 function setView(v){
