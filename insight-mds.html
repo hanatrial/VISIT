@@ -114,7 +114,7 @@ Object.keys(D.prov).forEach((prov,pi)=>{
    '<section><h2 id="h22_'+pi+'">2. Peta vektor per kecamatan: bulan lalu vs bulan berjalan</h2><p class="note" id="cmn'+pi+'"></p>'+(!AR.before?'<div class="onlynow"><b>Hanya bulan berjalan ('+mlab(P.cmp.cm)+')</b><div class="n">PIC '+esc(AR.pic||'-')+' belum punya arsip database bulan lalu'+(AR.prevMonth?' untuk '+mlab(AR.prevMonth):'')+', jadi tidak ada pembanding. Arsip terisi otomatis mulai tarikan Call berikutnya; bagian ini akan menampilkan dua peta setelah ada dua bulan data.</div></div>':'')+'<div class="cmpgrid'+(AR.before?'':' one')+'"'+(AR.before?'':' data-onlynow="1"')+'><div id="cw0_'+pi+'"><div class="cmplbl" id="cl0_'+pi+'"></div><div class="cmap" id="cm0_'+pi+'"></div></div><div id="cw1_'+pi+'"><div class="cmplbl" id="cl1_'+pi+'"></div><div class="cmap" id="cm1_'+pi+'"></div></div></div><div class="cmpside"><div class="pal"><b>Warna kecamatan</b><div class="bar"></div><div class="bl"><span>celah kecil</span><span>celah besar</span></div><div class="it"><i style="background:#fff;border:1px solid #b9c4bf"></i>Tidak ada celah (operator ber-AV sudah sebanding potensi)</div><div class="it"><i style="background:rgba(154,169,163,.4)"></i>Di luar kabupaten yang dikunjungi</div><div class="note" style="margin:6px 0 0">Celah dihitung terpisah untuk tiap bulan: skor potensi (penduduk + keramaian) dikurangi peringkat jumlah operator ber-AV bulan itu. Oranye pekat = potensi tinggi tapi operator ber-AV masih sedikit.</div></div><div class="legend"><b>Titik operator per MDS</b>'+leg+'<div class="note" style="margin-top:8px">Total '+P.titik.length+' operator bulan berjalan</div></div></div><div id="cmt'+pi+'"></div></section>'+
    '<section><h2>3. Kecamatan peluang teratas</h2><p class="note">Hanya kabupaten/kota yang sudah pernah dikunjungi MDS-mu, potensi minimal 50. Urut dari celah terbesar: skor potensi dikurangi skor operator ber-AV (keduanya peringkat persentil 0-100 di antara kecamatan yang dicakup). "MDS terdekat" = MDS dengan operator ber-AV terbanyak di kecamatan itu, atau di kecamatan ber-AV terdekat bila masih kosong.</p><div id="tt'+pi+'"></div></section>'+
    '<section><h2 id="h24_'+pi+'">4. AV per titik (total SKU) per kecamatan: bulan lalu vs bulan berjalan</h2><p class="note" id="n4_'+pi+'"></p><div class="bars" id="bc'+pi+'"></div></section>'+
-   '<section><h2>5. Penambahan RO 3 Varian</h2><p class="note" id="rn'+pi+'"></p><div id="ro'+pi+'"></div></section>';
+   '<section><h2>5. Penambahan RO 3 Varian</h2><p class="note" id="rn'+pi+'"></p><div id="ro'+pi+'"></div></section>'+(pi===0?'<section id="pas"></section>':'');
 
   main.appendChild(sec);
   const tb=document.createElement('button');tb.className='tab';tb.setAttribute('role','tab');tb.textContent=prov;tb.setAttribute('aria-selected',pi===0);
@@ -125,6 +125,33 @@ Object.keys(D.prov).forEach((prov,pi)=>{
   maps[pi]={P,prov,AR,warnaMds,names,map:null,sel:null,hidden:new Set()};
   paintAreaHead(pi);initChips(pi);renderHeat(pi);fillTop(pi);renderBars(pi);renderRo(pi);
 });
+renderPasar();
+/* Pasar: toggle buka/tutup. Kedai ber-order dalam radius dari titik pusat pasar, per MDS (satu pasar = satu MDS pemilik terbanyak). */
+function renderPasar(){
+  const box=document.getElementById('pas');if(!box)return;
+  const PS=D.pasar;
+  let open=false;try{open=localStorage.getItem('insight-pasar-open')==='1';}catch(e){}
+  const draw=()=>{
+    let h='<h2><button type="button" id="pasBtn" class="chip" aria-expanded="'+open+'" style="font:inherit;font-weight:600">'+(open?'\u25BE':'\u25B8')+' 6. Pasar</button></h2>';
+    if(open){
+      if(!PS||!PS.rows||!PS.rows.length){h+='<p class="note">Data pasar belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';}
+      else{
+        const bm=PS.months.map(mlab).join(' + ');
+        h+='<p class="note">Kedai yang order dalam radius '+PS.radius+' m dari titik pasar, '+esc(bm)+', semua MDS digabung. Kedai Matcha = kedai yang order HI LO Drink Creamy Matcha. Satu pasar dicatat ke MDS dengan kedai order terbanyak. Titik pasar diperkirakan dari koordinat kedai di sekitarnya.</p>';
+        const g={};PS.rows.forEach(r=>{(g[r.mds||'-']=g[r.mds||'-']||[]).push(r);});
+        Object.keys(g).sort((x,y)=>g[y].reduce((s2,r)=>s2+r.order,0)-g[x].reduce((s2,r)=>s2+r.order,0)).forEach(m=>{
+          const L=g[m].sort((x,y)=>y.order-x.order),to=L.reduce((s2,r)=>s2+r.order,0),tm=L.reduce((s2,r)=>s2+r.matcha,0);
+          h+='<div class="n" style="margin:10px 0 4px"><b>'+esc(m)+'</b></div><table><tr><th style="text-align:left">Pasar</th><th>Kedai order</th><th>Kedai order Matcha</th></tr>'+
+            L.map(r=>'<tr><td>'+esc(r.n)+'</td><td style="text-align:center">'+r.order+'</td><td style="text-align:center">'+r.matcha+'</td></tr>').join('')+
+            (L.length>1?'<tr><td><b>Total</b></td><td style="text-align:center"><b>'+to+'</b></td><td style="text-align:center"><b>'+tm+'</b></td></tr>':'')+'</table>';
+        });
+      }
+    }
+    box.innerHTML=h;
+    document.getElementById('pasBtn').onclick=()=>{open=!open;try{localStorage.setItem('insight-pasar-open',open?'1':'0');}catch(e){}draw();};
+  };
+  draw();
+}
 /* kepala area: PIC, kabupaten yang dikunjungi, dan status data bulan lalu */
 function paintAreaHead(pi){
   const M=maps[pi],P=M.P,AR=M.AR;

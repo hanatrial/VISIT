@@ -202,7 +202,28 @@ function buildInsight(XLSX,wb,stat,db,opts){
     out.areas.push({key:A.key,pic:A.pic,prov:A.prov,month:cmpCm,prevMonth:cmpPm,dbMonths:r.dbMonths,
       before:r.P.cmp.prev.length>0,titik:r.P.titik.length,kec:r.P.kec.filter(k=>k.cov).length,mds:Object.keys(r.P.mds)});
   }
+  out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm);
   return out;
+}
+/* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
+   Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di radius itu. Daftar pasar = stat.pasar (insight-static.json). */
+function buildPasar(list,allLive,db,cmpCm,cmpPm){
+  if(!list||!list.length)return null;
+  const R=800,rows=allLive.ord.slice(),seen=new Set(rows.map(r=>r['ID Order']));
+  for(const p of PICS){if(!db||!db.pics[p])continue;for(const r of dbExtra(db,p).ord)if(!seen.has(r['ID Order'])){seen.add(r['ID Order']);rows.push(r);}}
+  const ms=new Set([cmpCm,cmpPm]),ord=rows.filter(r=>Number.isFinite(r.Tanggal)&&ms.has(monthOf(r.Tanggal))&&r.Value>0).map(r=>({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call']),mt:/MATCHA/.test(String(r['Nama Item']||'').toUpperCase()),v:r.Value})).filter(r=>r.p&&r.k);
+  const out=[];
+  for(const L of list){
+    const cy=Math.cos(L.lat*Math.PI/180),per={},all=new Set(),mat=new Set();let omz=0;
+    for(const r of ord){
+      const d=Math.hypot((r.p[0]-L.lat)*111320,(r.p[1]-L.lon)*111320*cy);
+      if(d>R)continue;
+      const a=per[r.m]||(per[r.m]={k:new Set(),v:0});a.k.add(r.k);a.v+=r.v;all.add(r.k);omz+=r.v;if(r.mt)mat.add(r.k);
+    }
+    const top=Object.entries(per).sort((x,y)=>y[1].k.size-x[1].k.size||y[1].v-x[1].v)[0];
+    out.push({n:L.n,mds:top?top[0]:null,order:all.size,matcha:mat.size,omz:Math.round(omz),lat:L.lat,lon:L.lon});
+  }
+  return{months:[cmpPm,cmpCm],radius:R,rows:out};
 }
 /* satu area = satu PIC; prov menentukan batas kecamatan, potensi, dan bbox koordinat */
 function buildArea(A,live,stat,db,o){
