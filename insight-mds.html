@@ -166,11 +166,12 @@ function pasarMap(d,PS){
   const r=PS.rows.find(x=>x.n===d.dataset.k),el=d.querySelector('.pmap');
   if(!r||!el||typeof L==='undefined')return;
   if(el._m){setTimeout(()=>el._m.invalidateSize(),50);return;}
-  const m=L.map(el,{zoomSnap:.25,attributionControl:false});el._m=m;
+  const m=L.map(el,{zoomSnap:.25,attributionControl:true});el._m=m;
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(m);   // peta dasar OpenStreetMap supaya jalan dan lokasi terlihat
   const C=[r.lat,r.lon],cy=Math.cos(r.lat*Math.PI/180),dm=(la,lo)=>Math.hypot((la-r.lat)*111320,(lo-r.lon)*111320*cy);
   const kec=(maps[0]&&maps[0].P.kec)||[];
   kec.forEach(k=>{if(!k.g.some(pg=>(pg[0]||[]).some(c=>dm(c[1],c[0])<3500)))return;
-    L.polygon(k.g.map(pg=>pg.map(rg=>rg.map(c=>[c[1],c[0]]))),{weight:1,color:'#9aa9a3',fillColor:'#dbe4df',fillOpacity:.35}).bindTooltip(k.n,{sticky:true}).addTo(m);});
+    L.polygon(k.g.map(pg=>pg.map(rg=>rg.map(c=>[c[1],c[0]]))),{weight:1.2,color:'#5d6f69',fillColor:'#dbe4df',fillOpacity:.08}).bindTooltip(k.n,{sticky:true}).addTo(m);});
   const dLa=PS.radius/111320,dLo=PS.radius/(111320*cy),bd=L.latLngBounds([[r.lat-dLa,r.lon-dLo],[r.lat+dLa,r.lon+dLo]]);
   L.circle(C,{radius:PS.radius,weight:1.5,color:'#235347',dashArray:'6 5',fillOpacity:0}).addTo(m);
   m.fitBounds(bd.pad(.08));
