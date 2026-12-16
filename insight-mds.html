@@ -154,7 +154,7 @@ function setView(v){
   document.getElementById('main').hidden=ps;document.getElementById('pas').hidden=!ps;
   document.querySelectorAll('#views .tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
   try{localStorage.setItem('insight-view',v);}catch(e){}
-  if(!ps)Object.values(maps).forEach(M=>{if(M.map&&M.map.invalidateSize)setTimeout(()=>M.map.invalidateSize(),50);});
+  if(!ps)Object.keys(maps).forEach(k=>setTimeout(()=>refit(+k),60)); // peta yang dibuat saat tersembunyi perlu dihitung ulang ukurannya
 }
 document.getElementById('views').onclick=e=>{const b=e.target.closest('[data-v]');if(b)setView(b.dataset.v);};
 /* kepala area: PIC, kabupaten yang dikunjungi, dan status data bulan lalu */
