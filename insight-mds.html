@@ -79,8 +79,10 @@ table.chg td{min-width:0;padding:5px 8px;text-align:right;background:transparent
 <div class="lockbar" id="lockbar"></div>
 <div id="pend"></div>
 </header>
+<div class="tabs" role="tablist" id="views"><button class="tab" role="tab" data-v="insight" aria-selected="true">Insight MDS</button><button class="tab" role="tab" data-v="pasar" aria-selected="false">Pasar</button></div>
 <div class="tabs" role="tablist" id="tabs"></div>
 <main id="main"></main>
+<section id="pas" hidden style="max-width:1200px;margin:12px auto 40px;padding:0 16px"></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
 let D;
@@ -114,7 +116,7 @@ Object.keys(D.prov).forEach((prov,pi)=>{
    '<section><h2 id="h22_'+pi+'">2. Peta vektor per kecamatan: bulan lalu vs bulan berjalan</h2><p class="note" id="cmn'+pi+'"></p>'+(!AR.before?'<div class="onlynow"><b>Hanya bulan berjalan ('+mlab(P.cmp.cm)+')</b><div class="n">PIC '+esc(AR.pic||'-')+' belum punya arsip database bulan lalu'+(AR.prevMonth?' untuk '+mlab(AR.prevMonth):'')+', jadi tidak ada pembanding. Arsip terisi otomatis mulai tarikan Call berikutnya; bagian ini akan menampilkan dua peta setelah ada dua bulan data.</div></div>':'')+'<div class="cmpgrid'+(AR.before?'':' one')+'"'+(AR.before?'':' data-onlynow="1"')+'><div id="cw0_'+pi+'"><div class="cmplbl" id="cl0_'+pi+'"></div><div class="cmap" id="cm0_'+pi+'"></div></div><div id="cw1_'+pi+'"><div class="cmplbl" id="cl1_'+pi+'"></div><div class="cmap" id="cm1_'+pi+'"></div></div></div><div class="cmpside"><div class="pal"><b>Warna kecamatan</b><div class="bar"></div><div class="bl"><span>celah kecil</span><span>celah besar</span></div><div class="it"><i style="background:#fff;border:1px solid #b9c4bf"></i>Tidak ada celah (operator ber-AV sudah sebanding potensi)</div><div class="it"><i style="background:rgba(154,169,163,.4)"></i>Di luar kabupaten yang dikunjungi</div><div class="note" style="margin:6px 0 0">Celah dihitung terpisah untuk tiap bulan: skor potensi (penduduk + keramaian) dikurangi peringkat jumlah operator ber-AV bulan itu. Oranye pekat = potensi tinggi tapi operator ber-AV masih sedikit.</div></div><div class="legend"><b>Titik operator per MDS</b>'+leg+'<div class="note" style="margin-top:8px">Total '+P.titik.length+' operator bulan berjalan</div></div></div><div id="cmt'+pi+'"></div></section>'+
    '<section><h2>3. Kecamatan peluang teratas</h2><p class="note">Hanya kabupaten/kota yang sudah pernah dikunjungi MDS-mu, potensi minimal 50. Urut dari celah terbesar: skor potensi dikurangi skor operator ber-AV (keduanya peringkat persentil 0-100 di antara kecamatan yang dicakup). "MDS terdekat" = MDS dengan operator ber-AV terbanyak di kecamatan itu, atau di kecamatan ber-AV terdekat bila masih kosong.</p><div id="tt'+pi+'"></div></section>'+
    '<section><h2 id="h24_'+pi+'">4. AV per titik (total SKU) per kecamatan: bulan lalu vs bulan berjalan</h2><p class="note" id="n4_'+pi+'"></p><div class="bars" id="bc'+pi+'"></div></section>'+
-   '<section><h2>5. Penambahan RO 3 Varian</h2><p class="note" id="rn'+pi+'"></p><div id="ro'+pi+'"></div></section>'+(pi===0?'<section id="pas"></section>':'');
+   '<section><h2>5. Penambahan RO 3 Varian</h2><p class="note" id="rn'+pi+'"></p><div id="ro'+pi+'"></div></section>';
 
   main.appendChild(sec);
   const tb=document.createElement('button');tb.className='tab';tb.setAttribute('role','tab');tb.textContent=prov;tb.setAttribute('aria-selected',pi===0);
@@ -126,32 +128,35 @@ Object.keys(D.prov).forEach((prov,pi)=>{
   paintAreaHead(pi);initChips(pi);renderHeat(pi);fillTop(pi);renderBars(pi);renderRo(pi);
 });
 renderPasar();
-/* Pasar: toggle buka/tutup. Kedai ber-order dalam radius dari titik pusat pasar, per MDS (satu pasar = satu MDS pemilik terbanyak). */
+setView((()=>{try{return localStorage.getItem('insight-view')==='pasar'?'pasar':'insight';}catch(e){return 'insight';}})());
+/* Pasar: tampilan sendiri di awal halaman (tombol Insight MDS | Pasar). Per MDS bisa diklik untuk membuka daftar pasarnya. */
 function renderPasar(){
   const box=document.getElementById('pas');if(!box)return;
   const PS=D.pasar;
-  let open=false;try{open=localStorage.getItem('insight-pasar-open')==='1';}catch(e){}
-  const draw=()=>{
-    let h='<h2><button type="button" id="pasBtn" class="chip" aria-expanded="'+open+'" style="font:inherit;font-weight:600">'+(open?'\u25BE':'\u25B8')+' 6. Pasar</button></h2>';
-    if(open){
-      if(!PS||!PS.rows||!PS.rows.length){h+='<p class="note">Data pasar belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';}
-      else{
-        const bm=PS.months.map(mlab).join(' + ');
-        h+='<p class="note">Kedai yang order dalam radius '+PS.radius+' m dari titik pasar, '+esc(bm)+', semua MDS digabung. Kedai Matcha = kedai yang order HI LO Drink Creamy Matcha. Satu pasar dicatat ke MDS dengan kedai order terbanyak. Titik pasar diperkirakan dari koordinat kedai di sekitarnya.</p>';
-        const g={};PS.rows.forEach(r=>{(g[r.mds||'-']=g[r.mds||'-']||[]).push(r);});
-        Object.keys(g).sort((x,y)=>g[y].reduce((s2,r)=>s2+r.order,0)-g[x].reduce((s2,r)=>s2+r.order,0)).forEach(m=>{
-          const L=g[m].sort((x,y)=>y.order-x.order),to=L.reduce((s2,r)=>s2+r.order,0),tm=L.reduce((s2,r)=>s2+r.matcha,0);
-          h+='<div class="n" style="margin:10px 0 4px"><b>'+esc(m)+'</b></div><table><tr><th style="text-align:left">Pasar</th><th>Kedai order</th><th>Kedai order Matcha</th></tr>'+
-            L.map(r=>'<tr><td>'+esc(r.n)+'</td><td style="text-align:center">'+r.order+'</td><td style="text-align:center">'+r.matcha+'</td></tr>').join('')+
-            (L.length>1?'<tr><td><b>Total</b></td><td style="text-align:center"><b>'+to+'</b></td><td style="text-align:center"><b>'+tm+'</b></td></tr>':'')+'</table>';
-        });
-      }
-    }
-    box.innerHTML=h;
-    document.getElementById('pasBtn').onclick=()=>{open=!open;try{localStorage.setItem('insight-pasar-open',open?'1':'0');}catch(e){}draw();};
-  };
-  draw();
+  if(!PS||!PS.rows||!PS.rows.length){box.innerHTML='<p class="note">Data pasar belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';return;}
+  const g={};PS.rows.forEach(r=>{(g[r.mds||'-']=g[r.mds||'-']||[]).push(r);});
+  const names=Object.keys(g).sort((x,y)=>g[y].reduce((a,r)=>a+r.order,0)-g[x].reduce((a,r)=>a+r.order,0));
+  let h='<p class="note">Kedai yang order dalam radius '+PS.radius+' m dari titik pasar, '+esc(PS.months.map(mlab).join(' + '))+', semua MDS digabung. Kedai Matcha = kedai yang order HI LO Drink Creamy Matcha. Satu pasar dicatat ke MDS dengan kedai order terbanyak. Titik pasar diperkirakan dari koordinat kedai di sekitarnya. Klik nama MDS untuk melihat pasarnya.</p>';
+  const open=(()=>{try{return JSON.parse(localStorage.getItem('insight-pasar-open')||'[]');}catch(e){return [];}})();
+  names.forEach(m=>{
+    const L=g[m].sort((x,y)=>y.order-x.order),to=L.reduce((a,r)=>a+r.order,0),tm=L.reduce((a,r)=>a+r.matcha,0);
+    h+='<details class="pmds" data-m="'+esc(m)+'"'+(open.includes(m)?' open':'')+' style="background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:0 14px">'+
+      '<summary style="cursor:pointer;padding:12px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>'+esc(m)+'</b><span class="n">'+L.length+' pasar &middot; '+to+' kedai order &middot; '+tm+' kedai Matcha</span></summary>'+
+      '<table style="margin:0 0 12px"><tr><th style="text-align:left">Pasar</th><th style="width:130px">Kedai order</th><th style="width:170px">Kedai order Matcha</th></tr>'+
+      L.map(r=>'<tr><td style="text-align:left">'+esc(r.n)+'</td><td style="text-align:center">'+r.order+'</td><td style="text-align:center">'+r.matcha+'</td></tr>').join('')+
+      (L.length>1?'<tr><td style="text-align:left"><b>Total</b></td><td style="text-align:center"><b>'+to+'</b></td><td style="text-align:center"><b>'+tm+'</b></td></tr>':'')+'</table></details>';
+  });
+  box.innerHTML=h;
+  box.addEventListener('toggle',()=>{try{localStorage.setItem('insight-pasar-open',JSON.stringify([...box.querySelectorAll('details[open]')].map(d=>d.dataset.m)));}catch(e){}},true);
 }
+function setView(v){
+  const ps=v==='pasar';
+  document.getElementById('main').hidden=ps;document.getElementById('pas').hidden=!ps;
+  document.querySelectorAll('#views .tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  try{localStorage.setItem('insight-view',v);}catch(e){}
+  if(!ps)Object.values(maps).forEach(M=>{if(M.map&&M.map.invalidateSize)setTimeout(()=>M.map.invalidateSize(),50);});
+}
+document.getElementById('views').onclick=e=>{const b=e.target.closest('[data-v]');if(b)setView(b.dataset.v);};
 /* kepala area: PIC, kabupaten yang dikunjungi, dan status data bulan lalu */
 function paintAreaHead(pi){
   const M=maps[pi],P=M.P,AR=M.AR;
