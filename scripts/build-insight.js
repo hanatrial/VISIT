@@ -202,13 +202,13 @@ function buildInsight(XLSX,wb,stat,db,opts){
     out.areas.push({key:A.key,pic:A.pic,prov:A.prov,month:cmpCm,prevMonth:cmpPm,dbMonths:r.dbMonths,
       before:r.P.cmp.prev.length>0,titik:r.P.titik.length,kec:r.P.kec.filter(k=>k.cov).length,mds:Object.keys(r.P.mds)});
   }
-  out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm);
+  out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan);
   return out;
 }
 /* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
    Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di radius itu. Daftar pasar = stat.pasar (insight-static.json). */
 const varian=n=>String(n||'').toUpperCase().replace(/^HI ?LO /,'HILO ').replace(/\s+\d+[A-Z]*X\d+[A-Z]*(X\d+G)?$/,'').replace(/\s+PLS\b.*$/,'').replace(/\s+14GX18PX40S$/,'').replace(/^NS /,'').trim();
-function buildPasar(list,allLive,db,cmpCm,cmpPm){
+function buildPasar(list,allLive,db,cmpCm,cmpPm,namaBulan){
   if(!list||!list.length)return null;
   const R=800,rows={ord:allLive.ord.slice(),mer:allLive.mer.slice()},seen={ord:new Set(rows.ord.map(r=>r['ID Order'])),mer:new Set(rows.mer.map(r=>r['ID Merch']))};
   for(const p of PICS){if(!db||!db.pics[p])continue;const ex=dbExtra(db,p);
@@ -217,10 +217,10 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm){
   const ms=new Set([cmpCm]);
   // order bulan berjalan (sesuai tarikan Call): dasar angka kedai order, kedai Matcha, dan varian
   const ord=rows.ord.filter(r=>Number.isFinite(r.Tanggal)&&ms.has(monthOf(r.Tanggal))&&r.Value>0).map(r=>({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call']),mt:/MATCHA/.test(String(r['Nama Item']||'').toUpperCase()),v:r.Value,i:varian(r['Nama Item'])})).filter(r=>r.p&&r.k);
-  // daftar kedai permanen: semua kedai yang pernah dikunjungi atau order di sekitar pasar (seluruh arsip), supaya nama kedai tidak hilang walau bulan ini belum order
+  // daftar kedai: semua kedai yang order di sekitar pasar dalam dua bulan terakhir (bulan lalu + bulan berjalan), jadi nama kedai tidak hilang walau bulan ini belum order; angka order/Matcha/varian hanya bulan berjalan
+  const daftarBulan=new Set(namaBulan&&namaBulan.length?namaBulan:[cmpPm,cmpCm]);   // bulan yang menentukan daftar nama kedai: dikunci (insight-static.json, pasarBulan), tidak ikut bergeser tiap bulan
   const jejak=[];
-  for(const r of rows.mer)jejak.push({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call'])});
-  for(const r of rows.ord)jejak.push({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call'])});
+  for(const r of rows.ord)if(r.Value>0&&Number.isFinite(r.Tanggal)&&daftarBulan.has(monthOf(r.Tanggal)))jejak.push({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call'])});
   const out=[];
   for(const L of list){
     const cy=Math.cos(L.lat*Math.PI/180),dist=pt=>Math.hypot((pt[0]-L.lat)*111320,(pt[1]-L.lon)*111320*cy);
@@ -238,7 +238,7 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm){
     out.push({n:L.n,mds:top?top[0]:null,order:all.size,matcha:mat.size,omz:Math.round(omz),lat:L.lat,lon:L.lon,total:Object.keys(kd).length,
       kedai:Object.values(kd).sort((x,y)=>(y.mt>0)-(x.mt>0)||y.vs.size-x.vs.size||y.v-x.v||x.n.localeCompare(y.n)).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m,[...x.vs].sort(),+x.p[0].toFixed(5),+x.p[1].toFixed(5)])});
   }
-  return{months:[cmpCm],radius:R,rows:out};
+  return{months:[cmpCm],listMonths:[...daftarBulan].sort(),radius:R,rows:out};
 }
 /* satu area = satu PIC; prov menentukan batas kecamatan, potensi, dan bbox koordinat */
 function buildArea(A,live,stat,db,o){
