@@ -203,7 +203,7 @@ function buildInsight(XLSX,wb,stat,db,opts){
       before:r.P.cmp.prev.length>0,titik:r.P.titik.length,kec:r.P.kec.filter(k=>k.cov).length,mds:Object.keys(r.P.mds)});
   }
   out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan,stat.keramaian);
-  out.jarang=buildJarang(stat,allLive,db);
+  out.jarang=buildJarang(stat,allLive,db,stat.areaSaya);
   return out;
 }
 /* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
@@ -259,12 +259,13 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm,namaBulan,keramaian){
 }
 
 /* kecamatan yang jarang dikunjungi semua MDS: potensi (50% penduduk + 50% keramaian, peringkat se-provinsi) vs jumlah hari kunjungan (MDS + tanggal unik) di seluruh data (sheet + arsip) */
-function buildJarang(stat,allLive,db){
+function buildJarang(stat,allLive,db,areaSaya){
+  const only=areaSaya&&areaSaya.length?new Set(areaSaya.map(x=>String(x).toLowerCase())):null;   // hanya kabupaten/kota wilayah yang dipegang (insight-static.json, areaSaya)
   const rows=allLive.ord.concat(allLive.mer),seen=new Set();
   for(const p of PICS){if(!db||!db.pics[p])continue;const ex=dbExtra(db,p);rows.push(...ex.ord,...ex.mer);}
   const out=[];
   for(const prov of Object.keys(BB)){
-    const kec=stat[prov];if(!kec||!kec.length)continue;
+    const kec=(stat[prov]||[]).filter(k=>!only||only.has(String(k.kab).toLowerCase()));if(!kec.length)continue;
     const b=BB[prov],K=kec.map(k=>{const r=k.g.reduce((a,c)=>c[0].length>a[0].length?c:a)[0];
       return{n:k.n,kab:k.kab,g:k.g,pend:k.pend||0,ker:(k.pasar||0)*5+(k.term||0)*3+(k.spbu||0)+(k.toko||0),
         bb:[Math.min(...r.map(c=>c[0])),Math.min(...r.map(c=>c[1])),Math.max(...r.map(c=>c[0])),Math.max(...r.map(c=>c[1]))],
