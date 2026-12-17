@@ -203,6 +203,7 @@ function buildInsight(XLSX,wb,stat,db,opts){
       before:r.P.cmp.prev.length>0,titik:r.P.titik.length,kec:r.P.kec.filter(k=>k.cov).length,mds:Object.keys(r.P.mds)});
   }
   out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan,stat.keramaian);
+  out.jarang=buildJarang(stat,allLive,db);
   return out;
 }
 /* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
@@ -255,6 +256,38 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm,namaBulan,keramaian){
       kedai:Object.values(kd).sort((x,y)=>(y.mt>0)-(x.mt>0)||y.vs.size-x.vs.size||y.v-x.v||x.n.localeCompare(y.n)).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m,[...x.vs].sort(),+x.p[0].toFixed(5),+x.p[1].toFixed(5)])});
   }
   return{months:[cmpCm],listMonths:[...daftarBulan].sort(),radius:R,rows:out};
+}
+
+/* kecamatan yang jarang dikunjungi semua MDS: potensi (50% penduduk + 50% keramaian, peringkat se-provinsi) vs jumlah hari kunjungan (MDS + tanggal unik) di seluruh data (sheet + arsip) */
+function buildJarang(stat,allLive,db){
+  const rows=allLive.ord.concat(allLive.mer),seen=new Set();
+  for(const p of PICS){if(!db||!db.pics[p])continue;const ex=dbExtra(db,p);rows.push(...ex.ord,...ex.mer);}
+  const out=[];
+  for(const prov of Object.keys(BB)){
+    const kec=stat[prov];if(!kec||!kec.length)continue;
+    const b=BB[prov],K=kec.map(k=>{const r=k.g.reduce((a,c)=>c[0].length>a[0].length?c:a)[0];
+      return{n:k.n,kab:k.kab,g:k.g,pend:k.pend||0,ker:(k.pasar||0)*5+(k.term||0)*3+(k.spbu||0)+(k.toko||0),
+        bb:[Math.min(...r.map(c=>c[0])),Math.min(...r.map(c=>c[1])),Math.max(...r.map(c=>c[0])),Math.max(...r.map(c=>c[1]))],
+        cx:r.reduce((a,c)=>a+c[0],0)/r.length,cy:r.reduce((a,c)=>a+c[1],0)/r.length,v:{}};});
+    const done=new Set();
+    for(const r of rows){
+      if(!Number.isFinite(r.Tanggal)||!r['Nama MDS'])continue;
+      const p=parse(r['Koordinat Call']);if(!p||p[0]<b[0]||p[0]>b[1]||p[1]<b[2]||p[1]>b[3])continue;
+      const key=r['Nama MDS']+'|'+Math.floor(r.Tanggal)+'|'+r['Kode Customer'];if(done.has(key))continue;done.add(key);
+      let idx=-1;for(let i=0;i<K.length&&idx<0;i++){const k=K[i];if(p[1]<k.bb[0]||p[1]>k.bb[2]||p[0]<k.bb[1]||p[0]>k.bb[3])continue;if(k.g.some(g=>inPoly(p[1],p[0],g)))idx=i;}
+      if(idx<0)continue;
+      const m=r['Nama MDS'],d=iso(Math.floor(r.Tanggal)),vv=K[idx].v[m]||(K[idx].v[m]=new Set());vv.add(d);
+    }
+    // potensi dihitung hanya di antara kecamatan pada kabupaten/kota yang pernah dikunjungi MDS mana pun (sama seperti kecamatan peluang per area)
+    const kabV=new Set(K.filter(k=>Object.keys(k.v).length).map(k=>k.kab)),U=K.filter(k=>kabV.has(k.kab));
+    const pp=pct(U.map(k=>k.pend)),pk=pct(U.map(k=>k.ker));U.forEach((k,i)=>{k.pot=Math.round(.5*pp[i]+.5*pk[i]);});
+    for(const k of U){
+      const mds=Object.entries(k.v).map(([m,s])=>[m,s.size,[...s].sort()]).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0]));
+      const tot=mds.reduce((a,x)=>a+x[1],0);
+      out.push({n:k.n,kab:k.kab,prov,pot:k.pot,tot,mds,lat:+k.cy.toFixed(5),lon:+k.cx.toFixed(5)});
+    }
+  }
+  return{rows:out.filter(r=>r.tot>=1&&r.tot<=2).sort((x,y)=>y.pot-x.pot),belum:out.filter(r=>r.tot===0&&r.pot>=40).sort((x,y)=>y.pot-x.pot).slice(0,25),batas:2};
 }
 /* satu area = satu PIC; prov menentukan batas kecamatan, potensi, dan bbox koordinat */
 function buildArea(A,live,stat,db,o){

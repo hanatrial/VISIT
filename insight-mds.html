@@ -79,10 +79,11 @@ table.chg td{min-width:0;padding:5px 8px;text-align:right;background:transparent
 <div class="lockbar" id="lockbar"></div>
 <div id="pend"></div>
 </header>
-<div class="tabs" role="tablist" id="views"><button class="tab" role="tab" data-v="insight" aria-selected="true">Insight MDS</button><button class="tab" role="tab" data-v="pasar" aria-selected="false">Pasar</button></div>
+<div class="tabs" role="tablist" id="views"><button class="tab" role="tab" data-v="insight" aria-selected="true">Insight MDS</button><button class="tab" role="tab" data-v="pasar" aria-selected="false">Pasar</button><button class="tab" role="tab" data-v="jarang" aria-selected="false">Area Jarang Divisit</button></div>
 <div class="tabs" role="tablist" id="tabs"></div>
 <main id="main"></main>
 <section id="pas" hidden style="max-width:1200px;margin:12px auto 40px;padding:0 16px"></section>
+<section id="jar" hidden style="max-width:1200px;margin:12px auto 40px;padding:0 16px"></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
 let D;
@@ -128,8 +129,42 @@ Object.keys(D.prov).forEach((prov,pi)=>{
   paintAreaHead(pi);initChips(pi);renderHeat(pi);fillTop(pi);renderBars(pi);renderRo(pi);
 });
 renderPasar();
-setView((()=>{try{return localStorage.getItem('insight-view')==='pasar'?'pasar':'insight';}catch(e){return 'insight';}})());
+setView((()=>{try{return (v=>v==='pasar'||v==='jarang'?v:'insight')(localStorage.getItem('insight-view'));}catch(e){return 'insight';}})());
 /* Pasar: tampilan sendiri di awal halaman (tombol Insight MDS | Pasar). Satu pasar = satu MDS (yang kedai ordernya terbanyak); filter MDS seperti di Insight MDS. */
+let jarMap=null;
+function renderJarang(){
+  const box=document.getElementById('jar');if(!box||box.dataset.done)return;
+  const J=D.jarang;
+  if(!J||!J.rows){box.innerHTML='<p class="note">Data area jarang divisit belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';return;}
+  box.dataset.done='1';
+  const tg=d=>{const x=d.split('-');return +x[2]+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+x[1]-1];};
+  const tgl=r=>r.mds.map(x=>esc(x[0])+' '+x[1]+'x ('+x[2].map(tg).join(', ')+')').join(', ');
+  const th='padding:6px 8px;border:1px solid var(--line)',tl=th+';text-align:left',tc=th+';text-align:center;font-weight:600';
+  let prov='';
+  const draw=()=>{
+    const R=J.rows.filter(r=>!prov||r.prov===prov),B=(J.belum||[]).filter(r=>!prov||r.prov===prov);
+    const provs=[...new Set(J.rows.map(r=>r.prov))];
+    let h='<div class="chips"><span class="n">Provinsi:</span><button class="chip" aria-pressed="'+(prov==='')+'" data-p="">Semua</button>'+provs.map(p=>'<button class="chip" aria-pressed="'+(prov===p)+'" data-p="'+esc(p)+'">'+esc(p)+'</button>').join('')+'</div>'+
+      '<p class="note">Kecamatan yang hanya didatangi 1-2 kali oleh semua MDS digabung (kunjungan unik per MDS, per hari, per kedai, dari seluruh data call yang ada). Skor potensi 0-100 = 50% penduduk + 50% keramaian (pasar, terminal, SPBU, toko), peringkat di provinsinya. Urut potensi tertinggi. Klik baris untuk melihat lokasinya di peta.</p>'+
+      '<div id="jmap" style="height:380px;border-radius:10px;border:1px solid var(--line);background:#e8eeea;margin:0 0 12px"></div>'+
+      '<div style="overflow-x:auto"><table class="ptb" style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="background:var(--bg)"><th style="'+tl+'">Kecamatan</th><th style="'+tl+'">Kabupaten</th><th style="'+th+';width:70px">Potensi</th><th style="'+tl+'">Pernah didatangi</th></tr>'+
+      R.map((r,i)=>'<tr data-i="'+i+'" style="cursor:pointer;vertical-align:top"><td style="'+tl+'"><b>'+esc(r.n)+'</b></td><td style="'+tl+'">'+esc(r.kab)+'</td><td style="'+tc+'">'+r.pot+'</td><td style="'+tl+'">'+tgl(r)+'</td></tr>').join('')+'</table></div>'+
+      (B.length?'<h3 style="font-size:13px;margin:16px 0 6px">Belum pernah didatangi sama sekali (potensi 40 ke atas)</h3><div style="overflow-x:auto"><table class="ptb" style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="background:var(--bg)"><th style="'+tl+'">Kecamatan</th><th style="'+tl+'">Kabupaten</th><th style="'+th+';width:70px">Potensi</th></tr>'+B.map(r=>'<tr><td style="'+tl+'"><b>'+esc(r.n)+'</b></td><td style="'+tl+'">'+esc(r.kab)+'</td><td style="'+tc+'">'+r.pot+'</td></tr>').join('')+'</table></div>':'');
+    box.innerHTML=h;
+    box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{prov=b.dataset.p||'';draw();});
+    const el=document.getElementById('jmap');
+    if(typeof L==='undefined'||!el)return;
+    const m=L.map(el,{zoomSnap:.25});jarMap=m;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(m);
+    const pts=[],mk=[];
+    R.forEach((r,i)=>{mk[i]=L.circleMarker([r.lat,r.lon],{radius:4+r.pot/6,weight:1.5,color:'#9a3412',fillColor:'#f97316',fillOpacity:.65}).bindTooltip('<b>'+esc(r.n)+'</b> ('+esc(r.kab)+')<br>Potensi '+r.pot+'<br>'+tgl(r),{sticky:true}).addTo(m);pts.push([r.lat,r.lon]);});
+    B.forEach(r=>{L.circleMarker([r.lat,r.lon],{radius:4+r.pot/8,weight:1.5,color:'#475569',fillColor:'#cbd5e1',fillOpacity:.6,dashArray:'3 3'}).bindTooltip('<b>'+esc(r.n)+'</b> ('+esc(r.kab)+')<br>Potensi '+r.pot+'<br>Belum pernah didatangi',{sticky:true}).addTo(m);pts.push([r.lat,r.lon]);});
+    pts.length?m.fitBounds(pts,{padding:[30,30]}):m.setView([-5,120],7);
+    box.querySelectorAll('tr[data-i]').forEach(tr=>tr.onclick=()=>{const c=mk[+tr.dataset.i];m.setView(c.getLatLng(),11);c.openTooltip();el.scrollIntoView({block:'center',behavior:'smooth'});});
+    setTimeout(()=>m.invalidateSize(),80);
+  };
+  draw();
+}
 function renderPasar(){
   const box=document.getElementById('pas');if(!box)return;
   const PS=D.pasar;
@@ -185,8 +220,9 @@ function pasarMap(d,PS){
   setTimeout(()=>{m.invalidateSize();m.fitBounds(bd.pad(.08));},80);
 }
 function setView(v){
-  const ps=v==='pasar';
-  document.getElementById('main').hidden=ps;document.getElementById('pas').hidden=!ps;
+  const ps=v==='pasar'||v==='jarang';
+  document.getElementById('main').hidden=ps;document.getElementById('pas').hidden=v!=='pasar';document.getElementById('jar').hidden=v!=='jarang';
+  if(v==='jarang')renderJarang();
   document.querySelectorAll('#views .tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
   try{localStorage.setItem('insight-view',v);}catch(e){}
   if(!ps)Object.keys(maps).forEach(k=>setTimeout(()=>refit(+k),60)); // peta yang dibuat saat tersembunyi perlu dihitung ulang ukurannya
