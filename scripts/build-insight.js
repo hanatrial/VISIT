@@ -202,14 +202,14 @@ function buildInsight(XLSX,wb,stat,db,opts){
     out.areas.push({key:A.key,pic:A.pic,prov:A.prov,month:cmpCm,prevMonth:cmpPm,dbMonths:r.dbMonths,
       before:r.P.cmp.prev.length>0,titik:r.P.titik.length,kec:r.P.kec.filter(k=>k.cov).length,mds:Object.keys(r.P.mds)});
   }
-  out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan,stat.keramaian);
+  out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan,stat.keramaian,stat.titikKerja);
   out.jarang=buildJarang(stat,allLive,db,stat.areaSaya);
   return out;
 }
 /* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
    Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di radius itu. Daftar pasar = stat.pasar (insight-static.json). */
 const varian=n=>String(n||'').toUpperCase().replace(/^HI ?LO /,'HILO ').replace(/\s+\d+[A-Z]*X\d+[A-Z]*(X\d+G)?$/,'').replace(/\s+PLS\b.*$/,'').replace(/\s+14GX18PX40S$/,'').replace(/^NS /,'').trim();
-function buildPasar(list,allLive,db,cmpCm,cmpPm,namaBulan,keramaian){
+function buildPasar(list,allLive,db,cmpCm,cmpPm,namaBulan,keramaian,titikKerja){
   if(!list||!list.length)return null;
   const R=800,rows={ord:allLive.ord.slice(),mer:allLive.mer.slice()},seen={ord:new Set(rows.ord.map(r=>r['ID Order'])),mer:new Set(rows.mer.map(r=>r['ID Merch']))};
   for(const p of PICS){if(!db||!db.pics[p])continue;const ex=dbExtra(db,p);
@@ -255,7 +255,22 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm,namaBulan,keramaian){
     out.push({n:Kx.n,k:1,rad:RK,mds,order:all.size,matcha:mat.size,omz:Math.round(omz),lat:Kx.lat,lon:Kx.lon,total:Object.keys(kd).length,
       kedai:Object.values(kd).sort((x,y)=>(y.mt>0)-(x.mt>0)||y.vs.size-x.vs.size||y.v-x.v||x.n.localeCompare(y.n)).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m,[...x.vs].sort(),+x.p[0].toFixed(5),+x.p[1].toFixed(5)])});
   }
-  return{months:[cmpCm],listMonths:[...daftarBulan].sort(),radius:R,rows:out};
+  /* titik perbatasan/pinggiran Syafri-Fikrah (radius 400 m): lokasi dan daftar operator tetap (insight-static.json, titikKerja); status sudah order dari bulan berjalan */
+  const kerja=[];
+  for(const Kx of (titikKerja||[])){
+    const RK=Kx.rad||400,cy=Math.cos(Kx.lat*Math.PI/180),dist=pt=>Math.hypot((pt[0]-Kx.lat)*111320,(pt[1]-Kx.lon)*111320*cy);
+    const kd={},per={},all=new Set(),mat=new Set();let omz=0;
+    for(const o of Kx.ops)kd[o[0]]={n:o[0],v:0,mt:0,m:o[1],vs:new Set(),p:[o[2],o[3]]};
+    for(const r of ord){
+      if(!r.p||dist(r.p)>RK)continue;
+      all.add(r.k);omz+=r.v;if(r.mt)mat.add(r.k);
+      const q=kd[r.k]||(kd[r.k]={n:r.k,v:0,mt:0,m:r.m,vs:new Set(),p:r.p});q.v+=r.v;if(r.mt)q.mt+=r.v;if(r.i)q.vs.add(r.i);
+    }
+    const dom={};for(const o of Kx.ops)if(o[1])dom[o[1]]=(dom[o[1]]||0)+1;
+    kerja.push({n:Kx.n,g:Kx.g,rad:RK,mds:(Object.entries(dom).sort((x,y)=>y[1]-x[1])[0]||[null])[0],order:all.size,matcha:mat.size,omz:Math.round(omz),lat:Kx.lat,lon:Kx.lon,total:Object.keys(kd).length,
+      kedai:Object.values(kd).sort((x,y)=>(x.v>0)-(y.v>0)||x.n.localeCompare(y.n)).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m,[...x.vs].sort(),+x.p[0].toFixed(5),+x.p[1].toFixed(5)])});
+  }
+  return{months:[cmpCm],listMonths:[...daftarBulan].sort(),radius:R,rows:out,kerja};
 }
 
 /* kecamatan yang jarang dikunjungi semua MDS: potensi (50% penduduk + 50% keramaian, peringkat se-provinsi) vs jumlah hari kunjungan (MDS + tanggal unik) di seluruh data (sheet + arsip) */

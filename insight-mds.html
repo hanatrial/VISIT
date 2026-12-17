@@ -142,6 +142,34 @@ function renderJarang(){
   const tgl=r=>r.mds.map(x=>esc(x[0])+' '+x[1]+'x ('+x[2].map(tg).join(', ')+')').join(', ');
   const th='padding:6px 8px;border:1px solid var(--line)',tl=th+';text-align:left',tc=th+';text-align:center;font-weight:600';
   let prov='';
+  const KJ=(D.pasar&&D.pasar.kerja)||[];
+  const kerjaHtml=()=>{
+    if(!KJ.length)return '';
+    const grp=['Perbatasan','Pinggiran Syafri','Pinggiran Fikrah'];
+    let h2='<h3 style="font-size:14px;margin:22px 0 4px">Titik perbatasan dan pinggiran Syafri-Fikrah (radius 400 m)</h3><p class="note">Lokasi dan daftar kedai tetap. Yang bergerak: status sudah order di bulan berjalan ('+esc(((D.pasar&&D.pasar.months)||[]).map(mlab).join(' + '))+'). Perbatasan = bisa dikerjakan berdua; pinggiran = tepi wilayah masing-masing yang belum tergarap. Klik titik untuk melihat peta dan daftar kedai (yang belum order di atas).</p>'+
+      '<div class="n" style="display:grid;grid-template-columns:1fr 70px 90px 70px 70px;gap:8px;padding:0 14px 4px;margin-top:6px"><span>Titik</span><span style="text-align:center">Kedai</span><span style="text-align:center">Sudah order</span><span style="text-align:center">Belum</span><span style="text-align:center">% order</span></div>';
+    grp.forEach(g=>{
+      const L=KJ.filter(r=>r.g===g);if(!L.length)return;
+      h2+='<div class="n" style="margin:10px 0 4px;font-weight:600">'+esc(g)+'</div>';
+      L.forEach(r=>{const K=r.kedai||[],sd=K.filter(k=>k[1]>0).length,bl=K.length-sd,pc=K.length?Math.round(100*sd/K.length):0;
+        h2+='<details class="pk kj" data-k="'+esc(r.n)+'" style="background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:0 14px"><summary style="cursor:pointer;padding:12px 0;display:grid;grid-template-columns:1fr 70px 90px 70px 70px;gap:8px;align-items:center"><span><b>'+esc(r.n)+'</b></span><span style="text-align:center">'+K.length+'</span><span style="text-align:center">'+sd+'</span><span style="text-align:center;font-weight:600;color:#b45309">'+bl+'</span><span style="text-align:center">'+pc+'%</span></summary>'+
+          '<div class="pmap" style="height:320px;border-radius:8px;border:1px solid var(--line);background:#e8eeea;margin:0 0 6px"></div><div class="n" style="margin:0 0 10px"><span style="color:#16a34a">&#9679;</span> sudah order bulan ini &nbsp; <span style="color:#f97316">&#9679;</span> belum order &nbsp; &middot; lingkaran putus-putus = radius '+r.rad+' m</div>'+
+          '<div style="overflow-x:auto;padding-bottom:12px"><table class="ptb" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="background:var(--bg)"><th style="'+tl+'">Nama kedai</th><th style="'+th+';width:90px">MDS</th><th style="'+th+';width:110px">Sudah order</th><th style="'+th+';width:110px">Order (Rp)</th></tr>'+
+          K.map(k=>'<tr><td style="'+tl+'">'+esc(k[0])+'</td><td style="'+th+';text-align:center">'+esc(k[3]||'-')+'</td><td style="'+tc+';color:'+(k[1]>0?'#15803d':'#b45309')+'">'+(k[1]>0?'Yes':'Belum')+'</td><td style="'+th+';text-align:right">'+(k[1]>0?k[1].toLocaleString('id-ID'):'-')+'</td></tr>').join('')+'</table></div></details>';});
+    });
+    return h2;
+  };
+  const kerjaMap=d=>{
+    const r=KJ.find(x=>x.n===d.dataset.k),el=d.querySelector('.pmap');
+    if(!r||!el||typeof L==='undefined')return;
+    if(el._m){setTimeout(()=>el._m.invalidateSize(),50);return;}
+    const m=L.map(el,{zoomSnap:.25});el._m=m;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(m);
+    const cy=Math.cos(r.lat*Math.PI/180),dLa=r.rad/111320,dLo=r.rad/(111320*cy),bd=L.latLngBounds([[r.lat-dLa,r.lon-dLo],[r.lat+dLa,r.lon+dLo]]);
+    L.circle([r.lat,r.lon],{radius:r.rad,weight:1.5,color:'#235347',dashArray:'6 5',fillOpacity:0}).addTo(m);
+    (r.kedai||[]).forEach(k=>{if(k[5]==null)return;const y=k[1]>0;L.circleMarker([k[5],k[6]],{radius:5,weight:1,color:y?'#166534':'#9a3412',fillColor:y?'#16a34a':'#f97316',fillOpacity:.8}).bindTooltip(esc(k[0])+' &middot; '+esc(k[3]||'-')+(y?' &middot; sudah order':' &middot; belum order'),{sticky:true}).addTo(m);});
+    m.fitBounds(bd.pad(.08));setTimeout(()=>{m.invalidateSize();m.fitBounds(bd.pad(.08));},80);
+  };
   const draw=()=>{
     const R=J.rows.filter(r=>!prov||r.prov===prov),B=(J.belum||[]).filter(r=>!prov||r.prov===prov);
     const provs=[...new Set(J.rows.map(r=>r.prov))];
@@ -151,8 +179,10 @@ function renderJarang(){
       '<div style="overflow-x:auto"><table class="ptb" style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="background:var(--bg)"><th style="'+tl+'">Kecamatan</th><th style="'+tl+'">Kabupaten</th><th style="'+th+';width:70px">Potensi</th><th style="'+tl+'">Pernah didatangi</th></tr>'+
       R.map((r,i)=>'<tr data-i="'+i+'" style="cursor:pointer;vertical-align:top"><td style="'+tl+'"><b>'+esc(r.n)+'</b></td><td style="'+tl+'">'+esc(r.kab)+'</td><td style="'+tc+'">'+r.pot+'</td><td style="'+tl+'">'+tgl(r)+'</td></tr>').join('')+'</table></div>'+
       (B.length?'<h3 style="font-size:13px;margin:16px 0 6px">Belum pernah didatangi sama sekali (potensi 40 ke atas)</h3><div style="overflow-x:auto"><table class="ptb" style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="background:var(--bg)"><th style="'+tl+'">Kecamatan</th><th style="'+tl+'">Kabupaten</th><th style="'+th+';width:70px">Potensi</th></tr>'+B.map(r=>'<tr><td style="'+tl+'"><b>'+esc(r.n)+'</b></td><td style="'+tl+'">'+esc(r.kab)+'</td><td style="'+tc+'">'+r.pot+'</td></tr>').join('')+'</table></div>':'');
+    h+=kerjaHtml();
     box.innerHTML=h;
     box.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{prov=b.dataset.p||'';draw();});
+    box.querySelectorAll('details.kj').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)kerjaMap(d);}));
     const el=document.getElementById('jmap');
     if(typeof L==='undefined'||!el)return;
     const m=L.map(el,{zoomSnap:.25});jarMap=m;
