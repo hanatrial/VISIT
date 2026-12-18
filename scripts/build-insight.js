@@ -215,7 +215,7 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm,namaBulan,keramaian,titikKerja){
   for(const p of PICS){if(!db||!db.pics[p])continue;const ex=dbExtra(db,p);
     for(const r of ex.ord)if(!seen.ord.has(r['ID Order'])){seen.ord.add(r['ID Order']);rows.ord.push(r);}
     for(const r of ex.mer)if(!seen.mer.has(r['ID Merch'])){seen.mer.add(r['ID Merch']);rows.mer.push(r);}}
-  const ms=new Set([cmpCm]);
+  const ms=new Set([cmpPm,cmpCm]);   // data yang bergerak (order, Matcha, varian) = dua bulan terakhir
   // order bulan berjalan (sesuai tarikan Call): dasar angka kedai order, kedai Matcha, dan varian
   const ord=rows.ord.filter(r=>Number.isFinite(r.Tanggal)&&ms.has(monthOf(r.Tanggal))&&r.Value>0).map(r=>({m:r['Nama MDS'],k:r['Nama Customer']||r['Kode Customer'],p:parse(r['Koordinat Call']),mt:/MATCHA/.test(String(r['Nama Item']||'').toUpperCase()),v:r.Value,i:varian(r['Nama Item'])})).filter(r=>r.p&&r.k);
   // daftar kedai: semua kedai yang order di sekitar pasar dalam dua bulan terakhir (bulan lalu + bulan berjalan), jadi nama kedai tidak hilang walau bulan ini belum order; angka order/Matcha/varian hanya bulan berjalan
@@ -272,7 +272,7 @@ function buildPasar(list,allLive,db,cmpCm,cmpPm,namaBulan,keramaian,titikKerja){
     kerja.push({n:Kx.n,g:Kx.g,rad:RK,mds:(Object.entries(dom).sort((x,y)=>y[1]-x[1])[0]||[null])[0],order:all.size,matcha:mat.size,omz:Math.round(omz),lat:Kx.lat,lon:Kx.lon,total:Object.keys(kd).length,
       kedai:Object.values(kd).sort((x,y)=>(x.v>0)-(y.v>0)||x.n.localeCompare(y.n)).map(x=>[x.n,Math.round(x.v),x.mt>0?1:0,x.m,[...x.vs].sort(),+x.p[0].toFixed(5),+x.p[1].toFixed(5)])});
   }
-  return{months:[cmpCm],listMonths:[...daftarBulan].sort(),radius:R,rows:out,kerja};
+  return{months:[cmpPm,cmpCm],listMonths:[...daftarBulan].sort(),radius:R,rows:out,kerja};
 }
 
 /* kecamatan yang jarang dikunjungi semua MDS: potensi (50% penduduk + 50% keramaian, peringkat se-provinsi) vs jumlah hari kunjungan (MDS + tanggal unik) di seluruh data (sheet + arsip) */
