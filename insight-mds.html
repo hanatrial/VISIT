@@ -530,7 +530,14 @@ async function loadData(){
     const m=await(await fetch(base+'/insight_meta?key='+key)).json();
     const n=Number(m.fields.chunkCount.integerValue);let s='';
     for(let i=0;i<n;i++){const d=await(await fetch(base+'/insight_chunk_'+i+'?key='+key)).json();s+=d.fields.data.stringValue;}
-    return JSON.parse(alias(s));
+    const d=JSON.parse(alias(s));
+    // tarikan dari perangkat dengan halaman Tarik Data versi lama bisa menimpa data tanpa bagian terbaru: lengkapi dari insight-data.json supaya tab Pasar / Area Jarang tidak kosong
+    if(!d.jarang||!d.pasar||!d.pasar.kerja||!(d.pasar.rows||[]).some(r=>r.k)){
+      try{const f=JSON.parse(alias(await(await fetch('insight-data.json',{cache:'no-cache'})).text()));
+        if(!d.jarang&&f.jarang)d.jarang=f.jarang;
+        if(f.pasar&&f.pasar.kerja&&(!d.pasar||!d.pasar.kerja||!(d.pasar.rows||[]).some(r=>r.k)))d.pasar=f.pasar;}catch(e2){}
+    }
+    return d;
   }catch(e){
     return JSON.parse(alias(await(await fetch('insight-data.json',{cache:'no-cache'})).text()));
   }
