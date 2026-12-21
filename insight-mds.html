@@ -79,12 +79,13 @@ table.chg td{min-width:0;padding:5px 8px;text-align:right;background:transparent
 <div class="lockbar" id="lockbar"></div>
 <div id="pend"></div>
 </header>
-<div class="tabs" role="tablist" id="views"><button class="tab" role="tab" data-v="insight" aria-selected="true">Insight MDS</button><button class="tab" role="tab" data-v="pasar" aria-selected="false">Pasar</button><button class="tab" role="tab" data-v="jarang" aria-selected="false">Area Jarang Divisit</button><button class="tab" role="tab" data-v="absen" aria-selected="false">Absensi</button><button class="tab" role="tab" data-v="guide" aria-selected="false">Guideline</button><button class="tab" role="tab" data-v="visit" aria-selected="false">Visit Toko</button></div>
+<div class="tabs" role="tablist" id="views"><button class="tab" role="tab" data-v="insight" aria-selected="true">Insight MDS</button><button class="tab" role="tab" data-v="pasar" aria-selected="false">Pasar</button><button class="tab" role="tab" data-v="jarang" aria-selected="false">Area Jarang Divisit</button><button class="tab" role="tab" data-v="absen" aria-selected="false">Absensi</button><button class="tab" role="tab" data-v="tukar" aria-selected="false">Tukar Sachet</button><button class="tab" role="tab" data-v="guide" aria-selected="false">Guideline</button><button class="tab" role="tab" data-v="visit" aria-selected="false">Visit Toko</button></div>
 <div class="tabs" role="tablist" id="tabs"></div>
 <main id="main"></main>
 <section id="pas" hidden style="max-width:1200px;margin:12px auto 40px;padding:0 16px"></section>
 <section id="jar" hidden style="max-width:1200px;margin:12px auto 40px;padding:0 16px"></section>
 <section id="abs" hidden style="max-width:1000px;margin:12px auto 40px;padding:0 16px"></section>
+<section id="tks" hidden style="max-width:900px;margin:12px auto 40px;padding:0 16px"></section>
 <section id="gui" hidden style="max-width:900px;margin:12px auto 40px;padding:0 16px"></section>
 <section id="vis" hidden style="max-width:1400px;margin:12px auto 24px;padding:0 16px"></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -132,9 +133,26 @@ Object.keys(D.prov).forEach((prov,pi)=>{
   paintAreaHead(pi);initChips(pi);renderHeat(pi);fillTop(pi);renderBars(pi);renderRo(pi);
 });
 renderPasar();
-setView((()=>{try{return (v=>v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide'?v:'insight')(localStorage.getItem('insight-view'));}catch(e){return 'insight';}})());
+setView((()=>{try{return (v=>v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide'||v==='tukar'?v:'insight')(localStorage.getItem('insight-view'));}catch(e){return 'insight';}})());
 /* Pasar: tampilan sendiri di awal halaman (tombol Insight MDS | Pasar). Satu pasar = satu MDS (yang kedai ordernya terbanyak); filter MDS seperti di Insight MDS. */
 let jarMap=null;
+function renderTukar(){
+  const box=document.getElementById('tks');if(!box)return;
+  const T=D.tukar;
+  if(!T||!T.rows||!T.rows.length){box.innerHTML='<p class="note">Data tukar sachet belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';return;}
+  const tg=d=>{const x=d.split('-');return +x[2]+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+x[1]-1];};
+  const th='padding:7px 10px;border:1px solid var(--line)',tl=th+';text-align:left',tc=th+';text-align:center';
+  const R=T.rows,sum=k=>R.reduce((a,r)=>a+r[k],0),pc=(y,k)=>k?Math.round(100*y/k)+'%':'-';
+  const head=['Nama MDS','Kedai dikunjungi','Kedai sudah Y','% Y'];
+  box.innerHTML='<h3 style="font-size:15px;margin:0 0 4px">Tukar Sachet &middot; '+esc(mlab(T.month))+'</h3>'+
+    '<p class="note">Data call '+esc(tg(T.from))+' s/d '+esc(tg(T.to))+' (bulan berjalan, MDS PIC Imadur, tanpa Gorontalo). Dihitung dari kolom <b>Peserta Loyalty Sachet</b> di sheet Call. '+
+    '<b>Kedai sudah Y</b> = kedai yang di bulan ini pernah diinput Y. Satu kedai dihitung sekali walau divisit beberapa kali, dan kalau sudah Y tetap dihitung Y. Kedai dikreditkan ke MDS yang pertama menginput Y.</p>'+
+    '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%;background:var(--card,#fff)"><thead><tr style="background:var(--soft,#f3f6f4)">'+
+    head.map((x,i)=>'<th style="'+(i<1?tl:tc)+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+
+    R.map(r=>'<tr><td style="'+tl+';font-weight:600">'+esc(r.m)+'</td><td style="'+tc+'">'+r.kedai+'</td><td style="'+tc+'">'+r.y+'</td><td style="'+tc+'">'+pc(r.y,r.kedai)+'</td></tr>').join('')+
+    '<tr style="font-weight:700;background:var(--soft,#f3f6f4)"><td style="'+tl+'">TOTAL</td><td style="'+tc+'">'+sum('kedai')+'</td><td style="'+tc+'">'+sum('y')+'</td><td style="'+tc+'">'+pc(sum('y'),sum('kedai'))+'</td></tr>'+
+    '</tbody></table></div>';
+}
 function renderGuide(){
   const box=document.getElementById('gui');if(!box||box.dataset.done)return;box.dataset.done='1';
   const BCP=['ASO','Jeruk Nipis','Anggur','Mangga','Milky Mango','Milky Orange','HILO Matcha','HILO Swiss','HILO School Coklat'];
@@ -168,7 +186,8 @@ function renderGuide(){
     sec('5. KPI MDS',[
       '<b>50 RO 3 Varian baru</b>.',
       'Pengembangan <b>kecamatan / area jarang divisit</b>.',
-      'Pengembangan <b>pasar / titik keramaian</b>.'],
+      'Pengembangan <b>pasar / titik keramaian</b>.',
+      '<b>Pemindahan operator ke sales</b>.'],
       '')+
     sec('6. Pengambilan nota',[
       'Pembayaran wajib <b>cash</b>, tidak boleh utang.',
@@ -315,12 +334,13 @@ function pasarMap(d,PS){
   setTimeout(()=>{m.invalidateSize();m.fitBounds(bd.pad(.08));},80);
 }
 function setView(v){
-  const ps=v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide';
-  document.getElementById('main').hidden=ps;document.getElementById('pas').hidden=v!=='pasar';document.getElementById('jar').hidden=v!=='jarang';document.getElementById('vis').hidden=v!=='visit';document.getElementById('abs').hidden=v!=='absen';document.getElementById('gui').hidden=v!=='guide';
+  const ps=v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide'||v==='tukar';
+  document.getElementById('main').hidden=ps;document.getElementById('pas').hidden=v!=='pasar';document.getElementById('jar').hidden=v!=='jarang';document.getElementById('vis').hidden=v!=='visit';document.getElementById('abs').hidden=v!=='absen';document.getElementById('gui').hidden=v!=='guide';document.getElementById('tks').hidden=v!=='tukar';
   if(v==='visit'){const vb=document.getElementById('vis');if(!vb.dataset.done){vb.dataset.done='1';vb.innerHTML='<iframe src="https://hanatrial.github.io/noo/visit-dashboard.html" title="Visit Toko" loading="lazy" style="width:100%;height:calc(100vh - 150px);min-height:600px;border:1px solid var(--line);border-radius:10px;background:var(--card)"></iframe>';}}
   if(v==='jarang')renderJarang();
   if(v==='absen')renderAbsen();
   if(v==='guide')renderGuide();
+  if(v==='tukar')renderTukar();
   document.querySelectorAll('#views .tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
   try{localStorage.setItem('insight-view',v);}catch(e){}
   if(!ps)Object.keys(maps).forEach(k=>setTimeout(()=>refit(+k),60)); // peta yang dibuat saat tersembunyi perlu dihitung ulang ukurannya
@@ -598,10 +618,11 @@ async function loadData(){
     for(let i=0;i<n;i++){const d=await(await fetch(base+'/insight_chunk_'+i+'?key='+key)).json();s+=d.fields.data.stringValue;}
     const d=JSON.parse(alias(s));
     // tarikan dari perangkat dengan halaman Tarik Data versi lama bisa menimpa data tanpa bagian terbaru: lengkapi dari insight-data.json supaya tab Pasar / Area Jarang tidak kosong
-    if(!d.jarang||!d.absen||!d.pasar||!d.pasar.kerja||!(d.pasar.rows||[]).some(r=>r.k)){
+    if(!d.jarang||!d.absen||!d.tukar||!d.pasar||!d.pasar.kerja||!(d.pasar.rows||[]).some(r=>r.k)){
       try{const f=JSON.parse(alias(await(await fetch('insight-data.json',{cache:'no-cache'})).text()));
         if(!d.jarang&&f.jarang)d.jarang=f.jarang;
         if(!d.absen&&f.absen)d.absen=f.absen;
+        if(!d.tukar&&f.tukar)d.tukar=f.tukar;
         if(f.pasar&&f.pasar.kerja&&(!d.pasar||!d.pasar.kerja||!(d.pasar.rows||[]).some(r=>r.k)))d.pasar=f.pasar;}catch(e2){}
     }
     return d;

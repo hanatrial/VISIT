@@ -205,6 +205,7 @@ function buildInsight(XLSX,wb,stat,db,opts){
   out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan,stat.keramaian,stat.titikKerja);
   out.jarang=buildJarang(stat,allLive,db,stat.areaSaya);
   out.absen=buildAbsensi(allLive,cmpCm);
+  out.tukar=buildTukarSachet(allLive,cmpCm);
   return out;
 }
 /* Absensi bulan berjalan per MDS PIC Imadur (tanpa Gorontalo, hari Sabtu tidak dihitung), dari sheet Call (kolom Check In):
@@ -226,6 +227,28 @@ function buildAbsensi(allLive,cm){
   }).sort((a,b)=>b.hari-a.hari||a.m.localeCompare(b.m));
   const dn=Object.values(BAT).flatMap(o=>Object.keys(o.d).map(Number));
   return{month:cm,from:dn.length?iso(Math.min(...dn)):null,to:dn.length?iso(Math.max(...dn)):null,rows,avgAll:all.length?+(all.reduce((a,b)=>a+b,0)/all.length).toFixed(4):null,avgAllL:allL.length?+(allL.reduce((a,b)=>a+b,0)/allL.length).toFixed(4):null};
+}
+/* Tukar Sachet bulan berjalan per MDS PIC Imadur (tanpa Gorontalo), dari sheet Call kolom "Peserta Loyalty Sachet":
+   satu kedai dihitung sekali; sekali Y dalam bulan itu tetap dihitung Y walau visit berikutnya N.
+   Kedai dikreditkan ke MDS yang menginput Y paling awal (kalau belum ada Y: MDS dengan visit terbanyak). */
+function buildTukarSachet(allLive,cm){
+  const isY=v=>v===true||/^(y|true|ya|yes)$/i.test(String(v||'').trim());
+  const K={};
+  for(const r of allLive.call){
+    if(!Number.isFinite(r.Tanggal)||monthOf(r.Tanggal)!==cm||r.Provinsi==='Gorontalo'||r.PIC!=='Muhammad Imadur'||!r['Nama MDS']||!r['Kode Customer'])continue;
+    const o=K[r['Kode Customer']]||(K[r['Kode Customer']]={v:{},y:null});
+    const t=r.Tanggal+(Number(r['Check In'])||0),m=r['Nama MDS'];
+    o.v[m]=(o.v[m]||0)+1;
+    if(isY(r['Peserta Loyalty Sachet'])&&(!o.y||t<o.y.t))o.y={t,m};
+  }
+  const per={};let dn=[];
+  for(const o of Object.values(K)){
+    const m=o.y?o.y.m:Object.entries(o.v).sort((a,b)=>b[1]-a[1])[0][0];
+    const p=per[m]||(per[m]={m,kedai:0,y:0});p.kedai++;if(o.y)p.y++;
+  }
+  for(const r of allLive.call)if(Number.isFinite(r.Tanggal)&&monthOf(r.Tanggal)===cm&&r.PIC==='Muhammad Imadur'&&r.Provinsi!=='Gorontalo')dn.push(r.Tanggal);
+  const rows=Object.values(per).sort((a,b)=>b.y-a.y||b.kedai-a.kedai||a.m.localeCompare(b.m));
+  return{month:cm,from:dn.length?iso(Math.min(...dn)):null,to:dn.length?iso(Math.max(...dn)):null,rows};
 }
 /* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
    Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di radius itu. Daftar pasar = stat.pasar (insight-static.json). */
