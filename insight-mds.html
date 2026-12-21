@@ -144,7 +144,7 @@ function renderAbsen(){
   const R=A.rows,sum=k=>R.reduce((a,r)=>a+r[k],0);
   const head=['Nama MDS','PIC','Total absen','Rata-rata jam absen','Hari call pertama &gt; 09:00','Hari call terakhir &lt; 16:30'];
   box.innerHTML='<h3 style="font-size:15px;margin:0 0 4px">Absensi MDS &middot; '+esc(mlab(A.month))+'</h3>'+
-    '<p class="note">Data call '+esc(tg(A.from))+' s/d '+esc(tg(A.to))+' (bulan berjalan, hari Sabtu tidak dihitung, tanpa Gorontalo). '+
+    '<p class="note">Data call '+esc(tg(A.from))+' s/d '+esc(tg(A.to))+' (bulan berjalan, MDS PIC Imadur, hari Sabtu tidak dihitung, tanpa Gorontalo). '+
     '<b>Total absen</b> = hari dengan minimal 1 call. <b>Rata-rata jam absen</b> = rata-rata check-in call paling pagi tiap hari. '+
     '<b>Hari call pertama &gt; 09:00</b> = hari yang call pertamanya lewat jam 09:00. <b>Hari call terakhir &lt; 16:30</b> = hari yang call terakhirnya sebelum jam 16:30.</p>'+
     '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%;background:var(--card,#fff)"><thead><tr style="background:var(--soft,#f3f6f4)">'+

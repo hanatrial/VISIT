@@ -207,13 +207,13 @@ function buildInsight(XLSX,wb,stat,db,opts){
   out.absen=buildAbsensi(allLive,cmpCm);
   return out;
 }
-/* Absensi bulan berjalan per MDS (tanpa Gorontalo, hari Sabtu tidak dihitung), dari sheet Call (kolom Check In):
+/* Absensi bulan berjalan per MDS PIC Imadur (tanpa Gorontalo, hari Sabtu tidak dihitung), dari sheet Call (kolom Check In):
    absen = hari dengan minimal 1 call; jam absen = rata-rata check-in call paling pagi tiap hari;
    tel = hari yang call pertamanya lewat 09:00; awal = hari yang call terakhirnya sebelum 16:30. */
 function buildAbsensi(allLive,cm){
   const BAT={};const picName={'Muhammad Imadur':'Imadur','Hibatullah Suryawafi':'Hibatullah'};
   for(const r of allLive.call){
-    if(!Number.isFinite(r.Tanggal)||monthOf(r.Tanggal)!==cm||r.Provinsi==='Gorontalo'||!r['Nama MDS'])continue;
+    if(!Number.isFinite(r.Tanggal)||monthOf(r.Tanggal)!==cm||r.Provinsi==='Gorontalo'||!r['Nama MDS']||r.PIC!=='Muhammad Imadur')continue;
     const dn=Math.floor(r.Tanggal);if(new Date(Date.UTC(1899,11,30)+dn*864e5).getUTCDay()===6)continue;
     const ci=Number(r['Check In']);if(!Number.isFinite(ci))continue;
     const h=(ci%1)*24,m=r['Nama MDS'],o=BAT[m]||(BAT[m]={pic:picName[r.PIC]||r.PIC||'',d:{}});
