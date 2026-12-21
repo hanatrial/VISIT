@@ -79,12 +79,13 @@ table.chg td{min-width:0;padding:5px 8px;text-align:right;background:transparent
 <div class="lockbar" id="lockbar"></div>
 <div id="pend"></div>
 </header>
-<div class="tabs" role="tablist" id="views"><button class="tab" role="tab" data-v="insight" aria-selected="true">Insight MDS</button><button class="tab" role="tab" data-v="pasar" aria-selected="false">Pasar</button><button class="tab" role="tab" data-v="jarang" aria-selected="false">Area Jarang Divisit</button><button class="tab" role="tab" data-v="absen" aria-selected="false">Absensi</button><button class="tab" role="tab" data-v="visit" aria-selected="false">Visit Toko</button></div>
+<div class="tabs" role="tablist" id="views"><button class="tab" role="tab" data-v="insight" aria-selected="true">Insight MDS</button><button class="tab" role="tab" data-v="pasar" aria-selected="false">Pasar</button><button class="tab" role="tab" data-v="jarang" aria-selected="false">Area Jarang Divisit</button><button class="tab" role="tab" data-v="absen" aria-selected="false">Absensi</button><button class="tab" role="tab" data-v="guide" aria-selected="false">Guideline</button><button class="tab" role="tab" data-v="visit" aria-selected="false">Visit Toko</button></div>
 <div class="tabs" role="tablist" id="tabs"></div>
 <main id="main"></main>
 <section id="pas" hidden style="max-width:1200px;margin:12px auto 40px;padding:0 16px"></section>
 <section id="jar" hidden style="max-width:1200px;margin:12px auto 40px;padding:0 16px"></section>
 <section id="abs" hidden style="max-width:1000px;margin:12px auto 40px;padding:0 16px"></section>
+<section id="gui" hidden style="max-width:900px;margin:12px auto 40px;padding:0 16px"></section>
 <section id="vis" hidden style="max-width:1400px;margin:12px auto 24px;padding:0 16px"></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
@@ -131,9 +132,30 @@ Object.keys(D.prov).forEach((prov,pi)=>{
   paintAreaHead(pi);initChips(pi);renderHeat(pi);fillTop(pi);renderBars(pi);renderRo(pi);
 });
 renderPasar();
-setView((()=>{try{return (v=>v==='pasar'||v==='jarang'||v==='visit'||v==='absen'?v:'insight')(localStorage.getItem('insight-view'));}catch(e){return 'insight';}})());
+setView((()=>{try{return (v=>v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide'?v:'insight')(localStorage.getItem('insight-view'));}catch(e){return 'insight';}})());
 /* Pasar: tampilan sendiri di awal halaman (tombol Insight MDS | Pasar). Satu pasar = satu MDS (yang kedai ordernya terbanyak); filter MDS seperti di Insight MDS. */
 let jarMap=null;
+function renderGuide(){
+  const box=document.getElementById('gui');if(!box||box.dataset.done)return;box.dataset.done='1';
+  const BCP=['ASO','Jeruk Nipis','Anggur','Mangga','Milky Mango','Milky Orange','HILO Matcha','HILO Swiss','HILO School Coklat'];
+  const BSP=['Jupe','Markisa','Manis','Lemon Tea','HILO Coklat','HILO Thai Tea','Teen Belgian','School Van/Strawberry'];
+  const chips=a=>'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+a.map(x=>'<span style="padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--soft,#f3f6f4);font-size:13px">'+esc(x)+'</span>').join('')+'</div>';
+  const card='background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px';
+  const rule=t=>'<li style="margin:6px 0">'+t+'</li>';
+  box.innerHTML='<h3 style="font-size:15px;margin:0 0 10px">Guideline MDS</h3>'+
+    '<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">1. Jam kerja</h4><ul style="margin:0;padding-left:20px">'+
+      rule('Call pertama <b>maksimal jam 09:00</b> pagi.')+
+      rule('Call terakhir harus <b>di atas jam 16:30</b>.')+
+      rule('Pada dasarnya fleksibel di lapangan, tetapi jam kerja minimal <b>9 jam</b>.')+
+    '</ul></div>'+
+    '<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">2. Visit outlet</h4><ul style="margin:0;padding-left:20px">'+
+      rule('Toko-toko <b>pareto wajib divisit 2x</b>.')+
+      rule('<b>Display WOW wajib divisit 1x</b>.')+
+      rule('Jika ada barang yang kosong, <b>langsung tag sales</b>.')+
+    '</ul>'+
+    '<div style="margin-top:14px"><b style="font-size:13px">BCP</b>'+chips(BCP)+'</div>'+
+    '<div style="margin-top:14px"><b style="font-size:13px">BSP</b>'+chips(BSP)+'</div></div>';
+}
 function renderAbsen(){
   const box=document.getElementById('abs');if(!box)return;
   const A=D.absen;
@@ -271,11 +293,12 @@ function pasarMap(d,PS){
   setTimeout(()=>{m.invalidateSize();m.fitBounds(bd.pad(.08));},80);
 }
 function setView(v){
-  const ps=v==='pasar'||v==='jarang'||v==='visit'||v==='absen';
-  document.getElementById('main').hidden=ps;document.getElementById('pas').hidden=v!=='pasar';document.getElementById('jar').hidden=v!=='jarang';document.getElementById('vis').hidden=v!=='visit';document.getElementById('abs').hidden=v!=='absen';
+  const ps=v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide';
+  document.getElementById('main').hidden=ps;document.getElementById('pas').hidden=v!=='pasar';document.getElementById('jar').hidden=v!=='jarang';document.getElementById('vis').hidden=v!=='visit';document.getElementById('abs').hidden=v!=='absen';document.getElementById('gui').hidden=v!=='guide';
   if(v==='visit'){const vb=document.getElementById('vis');if(!vb.dataset.done){vb.dataset.done='1';vb.innerHTML='<iframe src="https://hanatrial.github.io/noo/visit-dashboard.html" title="Visit Toko" loading="lazy" style="width:100%;height:calc(100vh - 150px);min-height:600px;border:1px solid var(--line);border-radius:10px;background:var(--card)"></iframe>';}}
   if(v==='jarang')renderJarang();
   if(v==='absen')renderAbsen();
+  if(v==='guide')renderGuide();
   document.querySelectorAll('#views .tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
   try{localStorage.setItem('insight-view',v);}catch(e){}
   if(!ps)Object.keys(maps).forEach(k=>setTimeout(()=>refit(+k),60)); // peta yang dibuat saat tersembunyi perlu dihitung ulang ukurannya
