@@ -300,7 +300,7 @@ function renderPasar(){
   if(!PS||!PS.rows||!PS.rows.length){box.innerHTML='<p class="note">Data pasar belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';return;}
   const M0=maps[0],names=M0?M0.names:[...new Set(PS.rows.map(r=>r.mds).filter(Boolean))].sort();
   const warna=n=>(M0&&M0.warnaMds[n])||'#999';
-  const open=(()=>{try{return JSON.parse(localStorage.getItem('insight-pasar-open')||'[]');}catch(e){return [];}})();
+  const open=(()=>{try{const v=JSON.parse(localStorage.getItem('insight-pasar-open')||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}})();
   let sel=null;
   const cnt={};PS.rows.forEach(r=>{cnt[r.mds]=(cnt[r.mds]||0)+1;});
   const draw=()=>{
