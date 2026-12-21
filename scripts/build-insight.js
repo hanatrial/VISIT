@@ -174,9 +174,15 @@ async function runInsight(env){
     const old=await fsGet('insight_db_meta');const oldCount=old&&old.fields&&old.fields.chunkCount?Number(old.fields.chunkCount.integerValue):0;
     await saveDb(db,fsPatch,fsDelete,oldCount);
   }
+  // registry kedai Tukar Sachet (Y): dimuat, ditambah kedai Y baru dari sheet, dan disimpan lagi bila bertambah (tidak pernah dikurangi)
+  const tr=await fsGet('insight_tukar');
+  let tukarReg={};try{if(tr&&tr.fields&&tr.fields.data&&tr.fields.data.stringValue)tukarReg=JSON.parse(tr.fields.data.stringValue).k||{};}catch(e){tukarReg={};}
+  {const allLive0={call:[]};for(const p of PICS)allLive0.call=allLive0.call.concat(pickRows(XLSX,wb,p).call);
+   info.tukarBaru=tukarMerge(tukarReg,allLive0);
+   if(info.tukarBaru>0||!tr)await fsPatch('insight_tukar',{data:{stringValue:JSON.stringify({v:1,k:tukarReg})}});}
   // Menunggu persetujuan bulan baru: data insight TIDAK diperbarui sama sekali (hanya cadangan database dan penanda di insight_state)
   if(d.mode==='pause')return{out:null,info};
-  const out=buildInsight(XLSX,wb,stat,db,{month});
+  const out=buildInsight(XLSX,wb,stat,db,{month,tukarReg});
   return{out,info};
 }
 
@@ -205,7 +211,7 @@ function buildInsight(XLSX,wb,stat,db,opts){
   out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan,stat.keramaian,stat.titikKerja);
   out.jarang=buildJarang(stat,allLive,db,stat.areaSaya);
   out.absen=buildAbsensi(allLive,cmpCm);
-  out.tukar=buildTukarSachet(allLive,cmpCm);
+  out.tukar=buildTukarSachet(allLive,cmpCm,opts.tukarReg);
   return out;
 }
 /* Absensi bulan berjalan per MDS PIC Imadur (tanpa Gorontalo, hari Sabtu tidak dihitung), dari sheet Call (kolom Check In):
@@ -228,27 +234,28 @@ function buildAbsensi(allLive,cm){
   const dn=Object.values(BAT).flatMap(o=>Object.keys(o.d).map(Number));
   return{month:cm,from:dn.length?iso(Math.min(...dn)):null,to:dn.length?iso(Math.max(...dn)):null,rows,avgAll:all.length?+(all.reduce((a,b)=>a+b,0)/all.length).toFixed(4):null,avgAllL:allL.length?+(allL.reduce((a,b)=>a+b,0)/allL.length).toFixed(4):null};
 }
-/* Tukar Sachet bulan berjalan per MDS PIC Imadur (tanpa Gorontalo), dari sheet Call kolom "Peserta Loyalty Sachet":
-   satu kedai dihitung sekali; sekali Y dalam bulan itu tetap dihitung Y walau visit berikutnya N.
-   Kedai dikreditkan ke MDS yang menginput Y paling awal (kalau belum ada Y: MDS dengan visit terbanyak). */
-function buildTukarSachet(allLive,cm){
-  const isY=v=>v===true||/^(y|true|ya|yes)$/i.test(String(v||'').trim());
-  const K={};
-  for(const r of allLive.call){
-    if(!Number.isFinite(r.Tanggal)||monthOf(r.Tanggal)!==cm||r.Provinsi==='Gorontalo'||r.PIC!=='Muhammad Imadur'||!r['Nama MDS']||!r['Kode Customer'])continue;
-    const o=K[r['Kode Customer']]||(K[r['Kode Customer']]={v:{},y:null});
-    const t=r.Tanggal+(Number(r['Check In'])||0),m=r['Nama MDS'];
-    o.v[m]=(o.v[m]||0)+1;
-    if(isY(r['Peserta Loyalty Sachet'])&&(!o.y||t<o.y.t))o.y={t,m};
-  }
-  const per={};let dn=[];
-  for(const o of Object.values(K)){
-    const m=o.y?o.y.m:Object.entries(o.v).sort((a,b)=>b[1]-a[1])[0][0];
-    const p=per[m]||(per[m]={m,kedai:0,y:0});p.kedai++;if(o.y)p.y++;
-  }
-  for(const r of allLive.call)if(Number.isFinite(r.Tanggal)&&monthOf(r.Tanggal)===cm&&r.PIC==='Muhammad Imadur'&&r.Provinsi!=='Gorontalo')dn.push(r.Tanggal);
-  const rows=Object.values(per).sort((a,b)=>b.y-a.y||b.kedai-a.kedai||a.m.localeCompare(b.m));
-  return{month:cm,from:dn.length?iso(Math.min(...dn)):null,to:dn.length?iso(Math.max(...dn)):null,rows};
+/* Tukar Sachet = kedai yang pernah diinput Y pada kolom "Peserta Loyalty Sachet" (sheet Call), MDS PIC Imadur, tanpa Gorontalo.
+   Daftar kedai Y disimpan permanen (registry di Firestore insight_tukar, dicadangkan juga di insight-data.json): tidak dihapus walau
+   bulan berganti dan satu kedai hanya dihitung sekali seumur hidup, jadi Y berikutnya di kedai yang sama tidak menambah.
+   Kedai dikreditkan ke MDS dan bulan saat pertama kali diinput Y. */
+const tukarRows=allLive=>allLive.call.filter(r=>Number.isFinite(r.Tanggal)&&r.Provinsi!=='Gorontalo'&&r.PIC==='Muhammad Imadur'&&r['Nama MDS']&&r['Kode Customer']);
+const isYes=v=>v===true||/^(y|true|ya|yes)$/i.test(String(v||'').trim());
+/* tambahkan kedai Y baru ke registry reg ({kode:[nama,mds,tanggalISO,bulan]}); yang sudah ada tidak diubah. Mengembalikan jumlah yang ditambah. */
+function tukarMerge(reg,allLive){
+  let n=0;
+  const rows=tukarRows(allLive).filter(r=>isYes(r['Peserta Loyalty Sachet'])).sort((a,b)=>(a.Tanggal+(Number(a['Check In'])||0))-(b.Tanggal+(Number(b['Check In'])||0)));
+  for(const r of rows){const k=String(r['Kode Customer']);if(reg[k])continue;reg[k]=[r['Nama Customer']||k,r['Nama MDS'],iso(Math.floor(r.Tanggal)),monthOf(r.Tanggal)];n++;}
+  return n;
+}
+function buildTukarSachet(allLive,cm,regIn){
+  const reg=regIn||{};if(!regIn)tukarMerge(reg,allLive);
+  const per={};
+  for(const r of tukarRows(allLive))if(monthOf(r.Tanggal)===cm){const m=r['Nama MDS'];per[m]=per[m]||{m,y:0,add:0};}
+  const list=[];
+  for(const [k,v] of Object.entries(reg)){const m=v[1];const p=per[m]||(per[m]={m,y:0,add:0});p.y++;if(v[3]===cm)p.add++;list.push([k,v[0],v[1],v[2]]);}
+  const rows=Object.values(per).sort((a,b)=>b.y-a.y||a.m.localeCompare(b.m));
+  const ds=list.map(x=>x[3]).sort();
+  return{month:cm,from:ds[0]||null,to:ds.length?ds[ds.length-1]:null,rows,list};
 }
 /* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
    Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di radius itu. Daftar pasar = stat.pasar (insight-static.json). */
