@@ -12,12 +12,14 @@ const SHEET_ID='18659aHA0dQiBW-dRd616uOuujYoABeo7l1d2AeUXvsU';
    Beberapa area boleh berbagi provinsi (batas kecamatan & potensi dipakai bersama), tetapi data, titik,
    perbandingan bulan, dan database tiap PIC dihitung terpisah. Kunci area = teks tab. */
 const AREAS=[
-  {key:'Sulawesi Selatan',pic:'Muhammad Imadur',prov:'Sulawesi Selatan',extra:[{pic:'Hibatullah Suryawafi',mds:['Andi Reski']}]},   // extra = MDS dari PIC lain yang ikut tampil di tab ini (Andi Reski, area Bone, sehingga Sinjai terjangkau); uncovered = kabupaten yang selalu abu-abu (mis. ['Sinjai'])
+  {key:'Sulawesi Selatan',pic:'Muhammad Imadur',prov:'Sulawesi Selatan'},
   {key:'Gorontalo',pic:'Muhammad Imadur',prov:'Gorontalo'},
-  {key:'Bone, Soppeng, Wajo',pic:'Hibatullah Suryawafi',prov:'Sulawesi Selatan'}
+  {key:'Bone, Soppeng, Wajo',pic:'Hibatullah Suryawafi',prov:'Sulawesi Selatan'},
+  {key:'Bone (Andi Reski)',pic:'Hibatullah Suryawafi',prov:'Sulawesi Selatan',only:['Andi Reski']}   // tab sendiri: hanya data Andi Reski, terpisah dari PIC Imadur
 ];
 const PIC=AREAS[0].pic;
-const inScope=r=>r.PIC===PIC||AREAS.some(A=>A.pic===PIC&&(A.extra||[]).some(X=>X.pic===r.PIC&&X.mds.includes(r['Nama MDS'])));   // MDS yang dicakup absensi dan tukar sachet                        // PIC utama: pemilik arsip database format lama (v1)
+const EXTRA_MDS={'Hibatullah Suryawafi':['Andi Reski']};   // MDS PIC lain yang ikut Absensi dan Tukar Sachet
+const inScope=r=>r.PIC===PIC||(EXTRA_MDS[r.PIC]||[]).includes(r['Nama MDS']);   // MDS yang dicakup absensi dan tukar sachet                        // PIC utama: pemilik arsip database format lama (v1)
 const PICS=[...new Set(AREAS.map(a=>a.pic))];
 const BB={'Sulawesi Selatan':[-8,-1.5,117,122.5],'Gorontalo':[0,1.6,121,124.5]};
 const GR=[['NutriSari',['Jeruk Peras','NS Tea','ASO','Mango','Nipis','Anggur','NS Lainnya']],['HI LO',['Matcha','Coklat','Swiss','Thai Tea','White','School','Hilo Lainnya']]];
@@ -203,7 +205,7 @@ function buildInsight(XLSX,wb,stat,db,opts){
   const out={generatedAt:new Date().toISOString(),periode:[iso(Math.min(...dates)),iso(Math.max(...dates))],dbMonths:[...dbset].sort(),
     month:cmpCm,pending:opts.pending||null,fokus:FOKUS,groups:GR.map(g=>({b:g[0],n:g[1].length})),prov:{},areas:[],ro3:{}};
   for(const A of AREAS){
-    const r=buildArea(A,liveOf[A.pic],stat,db,{cmpCm,cmpPm,liveOf});
+    const r=buildArea(A,liveOf[A.pic],stat,db,{cmpCm,cmpPm});
     if(!r){console.warn('Area dilewati (data call kurang):',A.key,'/',A.pic);continue;}
     out.prov[A.key]=r.P;out.ro3[A.key]=r.ro3;
     out.areas.push({key:A.key,pic:A.pic,prov:A.prov,month:cmpCm,prevMonth:cmpPm,dbMonths:r.dbMonths,
@@ -378,17 +380,11 @@ function buildArea(A,live,stat,db,o){
     const ex=dbExtra(db,A.pic),idk={call:'ID Call',ord:'ID Order',mer:'ID Merch'};
     for(const t of ['call','ord','mer']){const have=new Set(live[t].map(r=>r[idk[t]]));all[t]=all[t].concat(ex[t].filter(r=>!have.has(r[idk[t]])));}
   }
-  // MDS tambahan dari PIC lain (mis. Andi Reski): baris sheet dan arsipnya ikut digabung; baris Call dipilih lewat ID Call milik MDS itu
-  for(const X of (A.extra||[])){
-    const names=new Set(X.mds),lv=(o.liveOf||{})[X.pic];
-    const pick=src=>{
-      const ids=new Set(src.mer.concat(src.ord).filter(r=>names.has(r['Nama MDS'])).map(r=>r['ID Call']));
-      return{call:src.call.filter(r=>names.has(r['Nama MDS'])||ids.has(r['ID Call'])),ord:src.ord.filter(r=>names.has(r['Nama MDS'])),mer:src.mer.filter(r=>names.has(r['Nama MDS']))};
-    };
-    const idk={call:'ID Call',ord:'ID Order',mer:'ID Merch'};
-    const srcs=[];if(lv)srcs.push(pick(lv));
-    if(db&&db.pics[X.pic])srcs.push(pick(dbExtra(db,X.pic)));
-    for(const src of srcs)for(const t of ['call','ord','mer']){const have=new Set(all[t].map(r=>r[idk[t]]));all[t]=all[t].concat(src[t].filter(r=>!have.has(r[idk[t]])));}
+  // tab khusus satu MDS (A.only): hanya baris milik MDS itu; baris Call dipilih lewat ID Call miliknya
+  if(A.only){
+    const names=new Set(A.only),ids=new Set(all.mer.concat(all.ord).filter(r=>names.has(r['Nama MDS'])).map(r=>r['ID Call']));
+    all.call=all.call.filter(r=>names.has(r['Nama MDS'])||ids.has(r['ID Call']));
+    all.ord=all.ord.filter(r=>names.has(r['Nama MDS']));all.mer=all.mer.filter(r=>names.has(r['Nama MDS']));
   }
   const inM=(rows,m)=>rows.filter(r=>Number.isFinite(r.Tanggal)&&monthOf(r.Tanggal)===m);
   const {cmpCm,cmpPm}=o;
