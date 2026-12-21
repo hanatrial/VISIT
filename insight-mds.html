@@ -154,7 +154,12 @@ function renderGuide(){
       rule('Jika ada barang yang kosong, <b>langsung tag sales</b>.')+
     '</ul>'+
     '<div style="margin-top:14px"><b style="font-size:13px">BCP</b>'+chips(BCP)+'</div>'+
-    '<div style="margin-top:14px"><b style="font-size:13px">BSP</b>'+chips(BSP)+'</div></div>';
+    '<div style="margin-top:14px"><b style="font-size:13px">BSP</b>'+chips(BSP)+'</div></div>'+
+    '<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">3. Blitz</h4><ul style="margin:0;padding-left:20px">'+
+      rule('Blitz dalam 1 minggu hanya <b>1x</b>, supaya kerja reguler tetap jalan.')+
+      rule('Jadi dalam 1 bulan hanya <b>4 atau 5 kali</b>.')+
+      rule('Khusus untuk <b>area pengembangan, titik keramaian, atau area sulit yang belum pernah tergarap</b>.')+
+    '</ul></div>';
 }
 function renderAbsen(){
   const box=document.getElementById('abs');if(!box)return;
