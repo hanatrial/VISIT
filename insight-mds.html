@@ -135,15 +135,21 @@ Object.keys(D.prov).forEach((prov,pi)=>{
 renderPasar();
 setView((()=>{try{return (v=>v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide'||v==='tukar'?v:'insight')(localStorage.getItem('insight-view'));}catch(e){return 'insight';}})());
 /* Pasar: tampilan sendiri di awal halaman (tombol Insight MDS | Pasar). Satu pasar = satu MDS (yang kedai ordernya terbanyak); filter MDS seperti di Insight MDS. */
+/* Area: Sulawesi Selatan (PIC Imadur) dan Bone (Andi Reski) dipisah di semua toggle */
+const AREA_BONE=['Andi Reski'];let areaSel='sul';try{areaSel=localStorage.getItem('insight-area')==='bone'?'bone':'sul';}catch(e){}
+const inArea=m=>areaSel==='bone'?AREA_BONE.includes(m):!AREA_BONE.includes(m);
+const areaBar=()=>'<div class="chips abar" style="margin:0 0 12px"><span class="n">Area:</span>'+[['sul','Sulawesi Selatan'],['bone','Bone (Andi Reski)']].map(a=>'<button class="chip" data-a="'+a[0]+'" aria-pressed="'+(areaSel===a[0])+'">'+a[1]+'</button>').join('')+'</div>';
+function areaBind(box,fn){box.querySelectorAll('.abar .chip').forEach(b=>b.onclick=()=>{areaSel=b.dataset.a;try{localStorage.setItem('insight-area',areaSel);}catch(e){}box.dataset.done='';fn();});}
+const areaKosong=nama=>'<p class="note">Belum ada '+nama+' yang ditetapkan untuk area Bone. '+nama.charAt(0).toUpperCase()+nama.slice(1)+' saat ini hanya untuk wilayah Sulawesi Selatan (PIC Imadur).</p>';
 function renderTukar(){
   const box=document.getElementById('tks');if(!box)return;
   const T=D.tukar;
   if(!T||!T.rows||!T.rows.length){box.innerHTML='<p class="note">Data tukar sachet belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';return;}
   const tg=d=>{const x=d.split('-');return +x[2]+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+x[1]-1];};
   const th='padding:7px 10px;border:1px solid var(--line)',tl=th+';text-align:left',tc=th+';text-align:center';
-  const R=T.rows,sum=k=>R.reduce((a,r)=>a+(r[k]||0),0),plus=n=>n>0?'+'+n:'0';
+  const R=T.rows.filter(r=>inArea(r.m)),sum=k=>R.reduce((a,r)=>a+(r[k]||0),0),plus=n=>n>0?'+'+n:'0';
   const head=['Nama MDS','Target','Tercapai (dari target)','Kedai baru','Kedai Tukar Sachet','Tambahan bulan ini'];
-  const L=(T.list||[]).filter(x=>x[4]),B=T.belum||[];   // daftar kedai: hanya kedai Baru dan target yang belum Y
+  const L=(T.list||[]).filter(x=>x[4]&&inArea(x[2])),B=(T.belum||[]).filter(x=>inArea(x[0]));   // daftar kedai: hanya kedai Baru dan target yang belum Y
   const chip=(t,bg,fg)=>'<span style="background:'+bg+';color:'+fg+';border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600">'+t+'</span>';
   const detail=r=>{
     const nb=L.filter(x=>x[2]===r.m).sort((x,y)=>(y[3]>x[3]?1:y[3]<x[3]?-1:0)||x[1].localeCompare(y[1]));
@@ -155,8 +161,8 @@ function renderTukar(){
       nb.map(x=>rowH(x[1],chip('Baru','#fef3c7','#92400e'),tg(x[3]))).join('')+
       bl.map(x=>rowH(x[1],chip('Target belum Y','#e5e7eb','#374151'),x[2])).join('')+'</tbody></table></div></details>';
   };
-  box.innerHTML='<h3 style="font-size:15px;margin:0 0 4px">Tukar Sachet &middot; '+esc(mlab(T.month))+'</h3>'+
-    '<p class="note">Dihitung dari kolom <b>Peserta Loyalty Sachet</b> di sheet Call (MDS PIC Imadur, tanpa Gorontalo), dicatat sejak '+esc(tg(T.from))+'. '+
+  box.innerHTML=areaBar()+'<h3 style="font-size:15px;margin:0 0 4px">Tukar Sachet &middot; '+esc(mlab(T.month))+'</h3>'+
+    '<p class="note">Dihitung dari kolom <b>Peserta Loyalty Sachet</b> di sheet Call ('+(areaSel==='bone'?'MDS area Bone':'MDS PIC Imadur')+', tanpa Gorontalo), dicatat sejak '+esc(tg(T.from))+'. '+
     '<b>Target</b> = daftar operator penukar tiap MDS. <b>Tercapai</b> = kedai di daftar target yang sudah Y. <b>Kedai baru</b> = kedai Y yang tidak ada di daftar target. '+
     'Daftar kedai Y <b>disimpan permanen</b> dan tidak hilang saat ganti bulan. Satu kedai hanya dihitung sekali, jadi Y berikutnya di kedai yang sama tidak menambah. Kedai dikreditkan ke MDS yang pertama menginput Y. '+
     '<b>Tambahan bulan ini</b> = kedai baru yang pertama kali Y di '+esc(mlab(T.month))+'.</p>'+
@@ -167,6 +173,7 @@ function renderTukar(){
     '</tbody></table></div>'+
     '<h4 style="font-size:14px;margin:18px 0 4px">Daftar kedai per MDS</h4><p class="note" style="margin:0 0 6px">Klik nama MDS untuk melihat kedainya. <b>Baru</b> = kedai Y yang tidak ada di daftar target. <b>Target belum Y</b> = kedai di daftar target yang belum Y.</p>'+
     R.map(detail).join('');
+  areaBind(box,renderTukar);
 }
 function renderGuide(){
   const box=document.getElementById('gui');if(!box||box.dataset.done)return;box.dataset.done='1';
@@ -219,17 +226,19 @@ function renderAbsen(){
   const jam=h=>h==null?'-':String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round((h%1)*60)%60).padStart(2,'0');
   const tg=d=>{const x=d.split('-');return +x[2]+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+x[1]-1];};
   const th='padding:7px 10px;border:1px solid var(--line)',tl=th+';text-align:left',tc=th+';text-align:center';
-  const R=A.rows,sum=k=>R.reduce((a,r)=>a+r[k],0);
+  const R=A.rows.filter(r=>inArea(r.m)),sum=k=>R.reduce((a,r)=>a+r[k],0);
+  const wavg=k=>{const w=R.reduce((a,r)=>a+(r[k]==null?0:r.hari),0);return w?R.reduce((a,r)=>a+(r[k]==null?0:r[k]*r.hari),0)/w:null;};
   const head=['Nama MDS','Total absen','Rata-rata jam absen','Hari call pertama &gt; 09:00','Rata-rata jam call terakhir','Hari call terakhir &lt; 16:30'];
-  box.innerHTML='<h3 style="font-size:15px;margin:0 0 4px">Absensi MDS &middot; '+esc(mlab(A.month))+'</h3>'+
-    '<p class="note">Data call '+esc(tg(A.from))+' s/d '+esc(tg(A.to))+' (bulan berjalan, MDS PIC Imadur, hari Sabtu tidak dihitung, tanpa Gorontalo). '+
+  box.innerHTML=areaBar()+'<h3 style="font-size:15px;margin:0 0 4px">Absensi MDS &middot; '+esc(mlab(A.month))+'</h3>'+
+    '<p class="note">Data call '+esc(tg(A.from))+' s/d '+esc(tg(A.to))+' (bulan berjalan, '+(areaSel==='bone'?'MDS area Bone':'MDS PIC Imadur')+', hari Sabtu tidak dihitung, tanpa Gorontalo). '+
     '<b>Total absen</b> = hari dengan minimal 1 call. <b>Rata-rata jam absen</b> = rata-rata check-in call paling pagi tiap hari. '+
     '<b>Hari call pertama &gt; 09:00</b> = hari yang call pertamanya lewat jam 09:00. <b>Rata-rata jam call terakhir</b> = rata-rata check-in call paling akhir tiap hari. <b>Hari call terakhir &lt; 16:30</b> = hari yang call terakhirnya sebelum jam 16:30.</p>'+
     '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%;background:var(--card,#fff)"><thead><tr style="background:var(--soft,#f3f6f4)">'+
     head.map((x,i)=>'<th style="'+(i<1?tl:tc)+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+
     R.map(r=>'<tr><td style="'+tl+';font-weight:600">'+esc(r.m)+'</td><td style="'+tc+'">'+r.hari+'</td><td style="'+tc+'">'+jam(r.avg)+'</td><td style="'+tc+'">'+r.tel+'</td><td style="'+tc+'">'+jam(r.avgL)+'</td><td style="'+tc+'">'+r.awal+'</td></tr>').join('')+
-    '<tr style="font-weight:700;background:var(--soft,#f3f6f4)"><td style="'+tl+'">TOTAL</td><td style="'+tc+'">'+sum('hari')+'</td><td style="'+tc+'">'+jam(A.avgAll)+'</td><td style="'+tc+'">'+sum('tel')+'</td><td style="'+tc+'">'+jam(A.avgAllL)+'</td><td style="'+tc+'">'+sum('awal')+'</td></tr>'+
+    '<tr style="font-weight:700;background:var(--soft,#f3f6f4)"><td style="'+tl+'">TOTAL</td><td style="'+tc+'">'+sum('hari')+'</td><td style="'+tc+'">'+jam(wavg('avg'))+'</td><td style="'+tc+'">'+sum('tel')+'</td><td style="'+tc+'">'+jam(wavg('avgL'))+'</td><td style="'+tc+'">'+sum('awal')+'</td></tr>'+
     '</tbody></table></div>';
+  areaBind(box,renderAbsen);
 }
 function renderJarang(){
   const box=document.getElementById('jar');if(!box||box.dataset.done)return;
@@ -348,11 +357,20 @@ function pasarMap(d,PS){
   L.circleMarker(C,{radius:6,weight:2,color:'#0b2b26',fillColor:'#fff',fillOpacity:1}).bindTooltip((r.k?'':'Pasar ')+esc(r.n)).addTo(m);
   setTimeout(()=>{m.invalidateSize();m.fitBounds(bd.pad(.08));},80);
 }
+function areaWrap(id,fn,nama){
+  const box=document.getElementById(id);if(!box)return;
+  if(areaSel==='bone'){box.dataset.done='';box.innerHTML=areaBar()+areaKosong(nama);areaBind(box,()=>areaWrap(id,fn,nama));return;}
+  if(box.dataset.bar!==areaSel||!box.querySelector('.abar')){box.dataset.done='';}
+  fn();
+  if(!box.querySelector('.abar')){box.insertAdjacentHTML('afterbegin',areaBar());}
+  box.dataset.bar=areaSel;areaBind(box,()=>areaWrap(id,fn,nama));
+}
 function setView(v){
   const ps=v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide'||v==='tukar';
   document.getElementById('main').hidden=ps;document.getElementById('pas').hidden=v!=='pasar';document.getElementById('jar').hidden=v!=='jarang';document.getElementById('vis').hidden=v!=='visit';document.getElementById('abs').hidden=v!=='absen';document.getElementById('gui').hidden=v!=='guide';document.getElementById('tks').hidden=v!=='tukar';
   if(v==='visit'){const vb=document.getElementById('vis');if(!vb.dataset.done){vb.dataset.done='1';vb.innerHTML='<iframe src="https://hanatrial.github.io/noo/visit-dashboard.html" title="Visit Toko" loading="lazy" style="width:100%;height:calc(100vh - 150px);min-height:600px;border:1px solid var(--line);border-radius:10px;background:var(--card)"></iframe>';}}
-  if(v==='jarang')renderJarang();
+  if(v==='jarang')areaWrap('jar',renderJarang,'area jarang divisit');
+  if(v==='pasar')areaWrap('pas',renderPasar,'pasar atau titik keramaian');
   if(v==='absen')renderAbsen();
   if(v==='guide')renderGuide();
   if(v==='tukar')renderTukar();
