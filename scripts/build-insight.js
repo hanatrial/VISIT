@@ -12,11 +12,12 @@ const SHEET_ID='18659aHA0dQiBW-dRd616uOuujYoABeo7l1d2AeUXvsU';
    Beberapa area boleh berbagi provinsi (batas kecamatan & potensi dipakai bersama), tetapi data, titik,
    perbandingan bulan, dan database tiap PIC dihitung terpisah. Kunci area = teks tab. */
 const AREAS=[
-  {key:'Sulawesi Selatan',pic:'Muhammad Imadur',prov:'Sulawesi Selatan',uncovered:['Sinjai']},   // uncovered = kabupaten yang selalu abu-abu di tab ini
+  {key:'Sulawesi Selatan',pic:'Muhammad Imadur',prov:'Sulawesi Selatan',extra:[{pic:'Hibatullah Suryawafi',mds:['Andi Reski']}]},   // extra = MDS dari PIC lain yang ikut tampil di tab ini (Andi Reski, area Bone, sehingga Sinjai terjangkau); uncovered = kabupaten yang selalu abu-abu (mis. ['Sinjai'])
   {key:'Gorontalo',pic:'Muhammad Imadur',prov:'Gorontalo'},
   {key:'Bone, Soppeng, Wajo',pic:'Hibatullah Suryawafi',prov:'Sulawesi Selatan'}
 ];
-const PIC=AREAS[0].pic;                        // PIC utama: pemilik arsip database format lama (v1)
+const PIC=AREAS[0].pic;
+const inScope=r=>r.PIC===PIC||AREAS.some(A=>A.pic===PIC&&(A.extra||[]).some(X=>X.pic===r.PIC&&X.mds.includes(r['Nama MDS'])));   // MDS yang dicakup absensi dan tukar sachet                        // PIC utama: pemilik arsip database format lama (v1)
 const PICS=[...new Set(AREAS.map(a=>a.pic))];
 const BB={'Sulawesi Selatan':[-8,-1.5,117,122.5],'Gorontalo':[0,1.6,121,124.5]};
 const GR=[['NutriSari',['Jeruk Peras','NS Tea','ASO','Mango','Nipis','Anggur','NS Lainnya']],['HI LO',['Matcha','Coklat','Swiss','Thai Tea','White','School','Hilo Lainnya']]];
@@ -202,7 +203,7 @@ function buildInsight(XLSX,wb,stat,db,opts){
   const out={generatedAt:new Date().toISOString(),periode:[iso(Math.min(...dates)),iso(Math.max(...dates))],dbMonths:[...dbset].sort(),
     month:cmpCm,pending:opts.pending||null,fokus:FOKUS,groups:GR.map(g=>({b:g[0],n:g[1].length})),prov:{},areas:[],ro3:{}};
   for(const A of AREAS){
-    const r=buildArea(A,liveOf[A.pic],stat,db,{cmpCm,cmpPm});
+    const r=buildArea(A,liveOf[A.pic],stat,db,{cmpCm,cmpPm,liveOf});
     if(!r){console.warn('Area dilewati (data call kurang):',A.key,'/',A.pic);continue;}
     out.prov[A.key]=r.P;out.ro3[A.key]=r.ro3;
     out.areas.push({key:A.key,pic:A.pic,prov:A.prov,month:cmpCm,prevMonth:cmpPm,dbMonths:r.dbMonths,
@@ -220,7 +221,7 @@ function buildInsight(XLSX,wb,stat,db,opts){
 function buildAbsensi(allLive,cm){
   const BAT={};const picName={'Muhammad Imadur':'Imadur','Hibatullah Suryawafi':'Hibatullah'};
   for(const r of allLive.call){
-    if(!Number.isFinite(r.Tanggal)||monthOf(r.Tanggal)!==cm||r.Provinsi==='Gorontalo'||!r['Nama MDS']||r.PIC!=='Muhammad Imadur')continue;
+    if(!Number.isFinite(r.Tanggal)||monthOf(r.Tanggal)!==cm||r.Provinsi==='Gorontalo'||!r['Nama MDS']||!inScope(r))continue;
     const dn=Math.floor(r.Tanggal);if(new Date(Date.UTC(1899,11,30)+dn*864e5).getUTCDay()===6)continue;
     const ci=Number(r['Check In']);if(!Number.isFinite(ci))continue;
     const h=(ci%1)*24,m=r['Nama MDS'],o=BAT[m]||(BAT[m]={pic:picName[r.PIC]||r.PIC||'',d:{}});
@@ -238,7 +239,7 @@ function buildAbsensi(allLive,cm){
    Daftar kedai Y disimpan permanen (registry di Firestore insight_tukar, dicadangkan juga di insight-data.json): tidak dihapus walau
    bulan berganti dan satu kedai hanya dihitung sekali seumur hidup, jadi Y berikutnya di kedai yang sama tidak menambah.
    Kedai dikreditkan ke MDS dan bulan saat pertama kali diinput Y. */
-const tukarRows=allLive=>allLive.call.filter(r=>Number.isFinite(r.Tanggal)&&r.Provinsi!=='Gorontalo'&&r.PIC==='Muhammad Imadur'&&r['Nama MDS']&&r['Kode Customer']);
+const tukarRows=allLive=>allLive.call.filter(r=>Number.isFinite(r.Tanggal)&&r.Provinsi!=='Gorontalo'&&inScope(r)&&r['Nama MDS']&&r['Kode Customer']);
 const isYes=v=>v===true||/^(y|true|ya|yes)$/i.test(String(v||'').trim());
 /* tambahkan kedai Y baru ke registry reg ({kode:[nama,mds,tanggalISO,bulan]}); yang sudah ada tidak diubah. Mengembalikan jumlah yang ditambah. */
 function tukarMerge(reg,allLive){
@@ -376,6 +377,18 @@ function buildArea(A,live,stat,db,o){
   if(dbMonths.length){
     const ex=dbExtra(db,A.pic),idk={call:'ID Call',ord:'ID Order',mer:'ID Merch'};
     for(const t of ['call','ord','mer']){const have=new Set(live[t].map(r=>r[idk[t]]));all[t]=all[t].concat(ex[t].filter(r=>!have.has(r[idk[t]])));}
+  }
+  // MDS tambahan dari PIC lain (mis. Andi Reski): baris sheet dan arsipnya ikut digabung; baris Call dipilih lewat ID Call milik MDS itu
+  for(const X of (A.extra||[])){
+    const names=new Set(X.mds),lv=(o.liveOf||{})[X.pic];
+    const pick=src=>{
+      const ids=new Set(src.mer.concat(src.ord).filter(r=>names.has(r['Nama MDS'])).map(r=>r['ID Call']));
+      return{call:src.call.filter(r=>names.has(r['Nama MDS'])||ids.has(r['ID Call'])),ord:src.ord.filter(r=>names.has(r['Nama MDS'])),mer:src.mer.filter(r=>names.has(r['Nama MDS']))};
+    };
+    const idk={call:'ID Call',ord:'ID Order',mer:'ID Merch'};
+    const srcs=[];if(lv)srcs.push(pick(lv));
+    if(db&&db.pics[X.pic])srcs.push(pick(dbExtra(db,X.pic)));
+    for(const src of srcs)for(const t of ['call','ord','mer']){const have=new Set(all[t].map(r=>r[idk[t]]));all[t]=all[t].concat(src[t].filter(r=>!have.has(r[idk[t]])));}
   }
   const inM=(rows,m)=>rows.filter(r=>Number.isFinite(r.Tanggal)&&monthOf(r.Tanggal)===m);
   const {cmpCm,cmpPm}=o;
