@@ -90,7 +90,7 @@ table.chg td{min-width:0;padding:5px 8px;text-align:right;background:transparent
 <section id="vis" hidden style="max-width:1400px;margin:12px auto 24px;padding:0 16px"></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
-let D;
+let D,jarMap=null;
 const PALET=['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#008080','#9a6324','#f032e6'];
 const fmt=d=>new Date(d+'T00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
 function init(){
@@ -135,7 +135,6 @@ Object.keys(D.prov).forEach((prov,pi)=>{
 renderPasar();
 setView((()=>{try{return (v=>v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide'||v==='tukar'?v:'insight')(localStorage.getItem('insight-view'));}catch(e){return 'insight';}})());
 /* Pasar: tampilan sendiri di awal halaman (tombol Insight MDS | Pasar). Satu pasar = satu MDS (yang kedai ordernya terbanyak); filter MDS seperti di Insight MDS. */
-let jarMap=null;
 function renderTukar(){
   const box=document.getElementById('tks');if(!box)return;
   const T=D.tukar;
