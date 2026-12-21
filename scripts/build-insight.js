@@ -211,7 +211,7 @@ function buildInsight(XLSX,wb,stat,db,opts){
   out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan,stat.keramaian,stat.titikKerja);
   out.jarang=buildJarang(stat,allLive,db,stat.areaSaya);
   out.absen=buildAbsensi(allLive,cmpCm);
-  out.tukar=buildTukarSachet(allLive,cmpCm,opts.tukarReg);
+  out.tukar=buildTukarSachet(allLive,cmpCm,opts.tukarReg,stat);
   return out;
 }
 /* Absensi bulan berjalan per MDS PIC Imadur (tanpa Gorontalo, hari Sabtu tidak dihitung), dari sheet Call (kolom Check In):
@@ -247,13 +247,18 @@ function tukarMerge(reg,allLive){
   for(const r of rows){const k=String(r['Kode Customer']);if(reg[k])continue;reg[k]=[r['Nama Customer']||k,r['Nama MDS'],iso(Math.floor(r.Tanggal)),monthOf(r.Tanggal)];n++;}
   return n;
 }
-function buildTukarSachet(allLive,cm,regIn){
+function buildTukarSachet(allLive,cm,regIn,stat){
   const reg=regIn||{};if(!regIn)tukarMerge(reg,allLive);
+  // target = daftar operator penukar per MDS (insight-static.json, tukarTarget); kedai Y yang tidak ada di daftar = kedai baru
+  const nm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),al=m=>m==='Musdalifah'?'Nurul Ramadhani':m;
+  const tgt=(stat&&stat.tukarTarget)||[],tset=new Set(tgt.map(t=>nm(t[2])));
   const per={};
-  for(const r of tukarRows(allLive))if(monthOf(r.Tanggal)===cm){const m=r['Nama MDS'];per[m]=per[m]||{m,y:0,add:0};}
+  const get=m=>per[m]||(per[m]={m,tgt:0,y:0,ok:0,baru:0,add:0});
+  for(const r of tukarRows(allLive))if(monthOf(r.Tanggal)===cm)get(r['Nama MDS']);
+  for(const t of tgt)get(al(t[0])).tgt++;
   const list=[];
-  for(const [k,v] of Object.entries(reg)){const m=v[1];const p=per[m]||(per[m]={m,y:0,add:0});p.y++;if(v[3]===cm)p.add++;list.push([k,v[0],v[1],v[2]]);}
-  const rows=Object.values(per).sort((a,b)=>b.y-a.y||a.m.localeCompare(b.m));
+  for(const [k,v] of Object.entries(reg)){const m=v[1],p=get(m),inT=tset.has(nm(v[0]));p.y++;if(inT)p.ok++;else p.baru++;if(v[3]===cm)p.add++;list.push([k,v[0],v[1],v[2],inT?0:1]);}
+  const rows=Object.values(per).filter(p=>p.tgt||p.y).sort((a,b)=>b.y-a.y||a.m.localeCompare(b.m));
   const ds=list.map(x=>x[3]).sort();
   return{month:cm,from:ds[0]||null,to:ds.length?ds[ds.length-1]:null,rows,list};
 }
