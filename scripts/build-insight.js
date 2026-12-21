@@ -209,7 +209,7 @@ function buildInsight(XLSX,wb,stat,db,opts){
 }
 /* Absensi bulan berjalan per MDS PIC Imadur (tanpa Gorontalo, hari Sabtu tidak dihitung), dari sheet Call (kolom Check In):
    absen = hari dengan minimal 1 call; jam absen = rata-rata check-in call paling pagi tiap hari;
-   tel = hari yang call pertamanya lewat 09:00; awal = hari yang call terakhirnya sebelum 16:30. */
+   tel = hari yang call pertamanya lewat 09:00; awal = hari yang call terakhirnya sebelum 16:30; avgL = rata-rata jam check-in call terakhir tiap hari. */
 function buildAbsensi(allLive,cm){
   const BAT={};const picName={'Muhammad Imadur':'Imadur','Hibatullah Suryawafi':'Hibatullah'};
   for(const r of allLive.call){
@@ -219,13 +219,13 @@ function buildAbsensi(allLive,cm){
     const h=(ci%1)*24,m=r['Nama MDS'],o=BAT[m]||(BAT[m]={pic:picName[r.PIC]||r.PIC||'',d:{}});
     const x=o.d[dn]||(o.d[dn]=[h,h]);if(h<x[0])x[0]=h;if(h>x[1])x[1]=h;
   }
-  const all=[];const rows=Object.entries(BAT).map(([m,o])=>{
-    const ds=Object.values(o.d);ds.forEach(x=>all.push(x[0]));
-    return{m,pic:o.pic,hari:ds.length,avg:ds.length?+(ds.reduce((a,x)=>a+x[0],0)/ds.length).toFixed(4):null,
+  const all=[],allL=[];const rows=Object.entries(BAT).map(([m,o])=>{
+    const ds=Object.values(o.d);ds.forEach(x=>{all.push(x[0]);allL.push(x[1]);});
+    return{m,pic:o.pic,hari:ds.length,avg:ds.length?+(ds.reduce((a,x)=>a+x[0],0)/ds.length).toFixed(4):null,avgL:ds.length?+(ds.reduce((a,x)=>a+x[1],0)/ds.length).toFixed(4):null,
       tel:ds.filter(x=>x[0]>9).length,awal:ds.filter(x=>x[1]<16.5).length};
   }).sort((a,b)=>b.hari-a.hari||a.m.localeCompare(b.m));
   const dn=Object.values(BAT).flatMap(o=>Object.keys(o.d).map(Number));
-  return{month:cm,from:dn.length?iso(Math.min(...dn)):null,to:dn.length?iso(Math.max(...dn)):null,rows,avgAll:all.length?+(all.reduce((a,b)=>a+b,0)/all.length).toFixed(4):null};
+  return{month:cm,from:dn.length?iso(Math.min(...dn)):null,to:dn.length?iso(Math.max(...dn)):null,rows,avgAll:all.length?+(all.reduce((a,b)=>a+b,0)/all.length).toFixed(4):null,avgAllL:allL.length?+(allL.reduce((a,b)=>a+b,0)/allL.length).toFixed(4):null};
 }
 /* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
    Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di radius itu. Daftar pasar = stat.pasar (insight-static.json). */

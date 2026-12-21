@@ -142,15 +142,15 @@ function renderAbsen(){
   const tg=d=>{const x=d.split('-');return +x[2]+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+x[1]-1];};
   const th='padding:7px 10px;border:1px solid var(--line)',tl=th+';text-align:left',tc=th+';text-align:center';
   const R=A.rows,sum=k=>R.reduce((a,r)=>a+r[k],0);
-  const head=['Nama MDS','PIC','Total absen','Rata-rata jam absen','Hari call pertama &gt; 09:00','Hari call terakhir &lt; 16:30'];
+  const head=['Nama MDS','PIC','Total absen','Rata-rata jam absen','Hari call pertama &gt; 09:00','Rata-rata jam call terakhir','Hari call terakhir &lt; 16:30'];
   box.innerHTML='<h3 style="font-size:15px;margin:0 0 4px">Absensi MDS &middot; '+esc(mlab(A.month))+'</h3>'+
     '<p class="note">Data call '+esc(tg(A.from))+' s/d '+esc(tg(A.to))+' (bulan berjalan, MDS PIC Imadur, hari Sabtu tidak dihitung, tanpa Gorontalo). '+
     '<b>Total absen</b> = hari dengan minimal 1 call. <b>Rata-rata jam absen</b> = rata-rata check-in call paling pagi tiap hari. '+
-    '<b>Hari call pertama &gt; 09:00</b> = hari yang call pertamanya lewat jam 09:00. <b>Hari call terakhir &lt; 16:30</b> = hari yang call terakhirnya sebelum jam 16:30.</p>'+
+    '<b>Hari call pertama &gt; 09:00</b> = hari yang call pertamanya lewat jam 09:00. <b>Rata-rata jam call terakhir</b> = rata-rata check-in call paling akhir tiap hari. <b>Hari call terakhir &lt; 16:30</b> = hari yang call terakhirnya sebelum jam 16:30.</p>'+
     '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%;background:var(--card,#fff)"><thead><tr style="background:var(--soft,#f3f6f4)">'+
     head.map((x,i)=>'<th style="'+(i<2?tl:tc)+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+
-    R.map(r=>'<tr><td style="'+tl+';font-weight:600">'+esc(r.m)+'</td><td style="'+tl+'">'+esc(r.pic||'')+'</td><td style="'+tc+'">'+r.hari+'</td><td style="'+tc+'">'+jam(r.avg)+'</td><td style="'+tc+'">'+r.tel+'</td><td style="'+tc+'">'+r.awal+'</td></tr>').join('')+
-    '<tr style="font-weight:700;background:var(--soft,#f3f6f4)"><td style="'+tl+'">TOTAL</td><td style="'+tl+'"></td><td style="'+tc+'">'+sum('hari')+'</td><td style="'+tc+'">'+jam(A.avgAll)+'</td><td style="'+tc+'">'+sum('tel')+'</td><td style="'+tc+'">'+sum('awal')+'</td></tr>'+
+    R.map(r=>'<tr><td style="'+tl+';font-weight:600">'+esc(r.m)+'</td><td style="'+tl+'">'+esc(r.pic||'')+'</td><td style="'+tc+'">'+r.hari+'</td><td style="'+tc+'">'+jam(r.avg)+'</td><td style="'+tc+'">'+r.tel+'</td><td style="'+tc+'">'+jam(r.avgL)+'</td><td style="'+tc+'">'+r.awal+'</td></tr>').join('')+
+    '<tr style="font-weight:700;background:var(--soft,#f3f6f4)"><td style="'+tl+'">TOTAL</td><td style="'+tl+'"></td><td style="'+tc+'">'+sum('hari')+'</td><td style="'+tc+'">'+jam(A.avgAll)+'</td><td style="'+tc+'">'+sum('tel')+'</td><td style="'+tc+'">'+jam(A.avgAllL)+'</td><td style="'+tc+'">'+sum('awal')+'</td></tr>'+
     '</tbody></table></div>';
 }
 function renderJarang(){
