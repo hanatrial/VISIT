@@ -213,6 +213,10 @@ function buildInsight(XLSX,wb,stat,db,opts){
   }
   out.pasar=buildPasar(stat.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan,stat.keramaian,stat.titikKerja);
   out.jarang=buildJarang(stat,allLive,db,stat.areaSaya);
+  if(stat.bone){   // area Bone (Andi Reski): pasar, titik keramaian, dan area jarang divisit sendiri
+    out.pasarBone=buildPasar(stat.bone.pasar,allLive,db,cmpCm,cmpPm,stat.pasarBulan,stat.bone.keramaian,[]);
+    out.jarangBone=buildJarang(stat,allLive,db,stat.bone.areaSaya);
+  }
   out.absen=buildAbsensi(allLive,cmpCm);
   out.tukar=buildTukarSachet(allLive,cmpCm,opts.tukarReg,stat);
   return out;

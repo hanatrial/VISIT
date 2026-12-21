@@ -243,14 +243,14 @@ function renderAbsen(){
 }
 function renderJarang(){
   const box=document.getElementById('jar');if(!box||box.dataset.done)return;
-  const J=D.jarang;
+  const J=areaSel==='bone'?D.jarangBone:D.jarang;
   if(!J||!J.rows){box.innerHTML='<p class="note">Data area jarang divisit belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';return;}
   box.dataset.done='1';
   const tg=d=>{const x=d.split('-');return +x[2]+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+x[1]-1];};
   const tgl=r=>r.mds.map(x=>esc(x[0])+' '+x[1]+'x ('+x[2].map(tg).join(', ')+')').join(', ');
   const th='padding:6px 8px;border:1px solid var(--line)',tl=th+';text-align:left',tc=th+';text-align:center;font-weight:600';
   let prov='';
-  const KJ=(D.pasar&&D.pasar.kerja)||[];
+  const KJ=areaSel==='bone'?[]:((D.pasar&&D.pasar.kerja)||[]);
   const kerjaHtml=()=>{
     if(!KJ.length)return '';
     const grp=['Perbatasan','Pinggiran Syafri','Pinggiran Fikrah'];
@@ -306,9 +306,9 @@ function renderJarang(){
 }
 function renderPasar(){
   const box=document.getElementById('pas');if(!box)return;
-  const PS=D.pasar;
+  const PS=areaSel==='bone'?D.pasarBone:D.pasar;
   if(!PS||!PS.rows||!PS.rows.length){box.innerHTML='<p class="note">Data pasar belum tersedia (tarik data lagi dari halaman Tarik Data).</p>';return;}
-  const M0=maps[0],names=M0?M0.names:[...new Set(PS.rows.map(r=>r.mds).filter(Boolean))].sort();
+  const M0=areaSel==='bone'?null:maps[0],names=M0?M0.names:[...new Set(PS.rows.map(r=>r.mds).filter(Boolean))].sort();
   const warna=n=>(M0&&M0.warnaMds[n])||'#999';
   const open=(()=>{try{const v=JSON.parse(localStorage.getItem('insight-pasar-open')||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}})();
   let sel=null;
@@ -360,7 +360,7 @@ function pasarMap(d,PS){
 }
 function areaWrap(id,fn,nama){
   const box=document.getElementById(id);if(!box)return;
-  if(areaSel==='bone'){box.dataset.done='';box.innerHTML=areaBar()+areaKosong(nama);areaBind(box,()=>areaWrap(id,fn,nama));return;}
+  if(areaSel==='bone'&&!(id==='pas'?D.pasarBone:D.jarangBone)){box.dataset.done='';box.innerHTML=areaBar()+areaKosong(nama);areaBind(box,()=>areaWrap(id,fn,nama));return;}
   if(box.dataset.bar!==areaSel||!box.querySelector('.abar')){box.dataset.done='';}
   fn();
   if(!box.querySelector('.abar')){box.insertAdjacentHTML('afterbegin',areaBar());}
@@ -652,11 +652,13 @@ async function loadData(){
     for(let i=0;i<n;i++){const d=await(await fetch(base+'/insight_chunk_'+i+'?key='+key)).json();s+=d.fields.data.stringValue;}
     const d=JSON.parse(alias(s));
     // tarikan dari perangkat dengan halaman Tarik Data versi lama bisa menimpa data tanpa bagian terbaru: lengkapi dari insight-data.json supaya tab Pasar / Area Jarang tidak kosong
-    if(!d.jarang||!d.absen||!d.tukar||!d.pasar||!d.pasar.kerja||!(d.pasar.rows||[]).some(r=>r.k)){
+    if(!d.jarang||!d.absen||!d.tukar||!d.pasarBone||!d.jarangBone||!d.pasar||!d.pasar.kerja||!(d.pasar.rows||[]).some(r=>r.k)){
       try{const f=JSON.parse(alias(await(await fetch('insight-data.json',{cache:'no-cache'})).text()));
         if(!d.jarang&&f.jarang)d.jarang=f.jarang;
         if(!d.absen&&f.absen)d.absen=f.absen;
         if(!d.tukar&&f.tukar)d.tukar=f.tukar;
+        if(!d.pasarBone&&f.pasarBone)d.pasarBone=f.pasarBone;
+        if(!d.jarangBone&&f.jarangBone)d.jarangBone=f.jarangBone;
         if(f.pasar&&f.pasar.kerja&&(!d.pasar||!d.pasar.kerja||!(d.pasar.rows||[]).some(r=>r.k)))d.pasar=f.pasar;}catch(e2){}
     }
     return d;
