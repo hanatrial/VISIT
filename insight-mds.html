@@ -144,13 +144,17 @@ function renderTukar(){
   const th='padding:7px 10px;border:1px solid var(--line)',tl=th+';text-align:left',tc=th+';text-align:center';
   const R=T.rows,sum=k=>R.reduce((a,r)=>a+(r[k]||0),0),plus=n=>n>0?'+'+n:'0';
   const head=['Nama MDS','Target','Tercapai (dari target)','Kedai baru','Kedai Tukar Sachet','Tambahan bulan ini'];
-  const L=T.list||[];
+  const L=(T.list||[]).filter(x=>x[4]),B=T.belum||[];   // daftar kedai: hanya kedai Baru dan target yang belum Y
+  const chip=(t,bg,fg)=>'<span style="background:'+bg+';color:'+fg+';border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600">'+t+'</span>';
   const detail=r=>{
-    const a=L.filter(x=>x[2]===r.m).sort((x,y)=>(y[3]>x[3]?1:y[3]<x[3]?-1:0)||x[1].localeCompare(y[1]));
-    if(!a.length)return '';
-    return '<details style="margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)"><summary style="cursor:pointer;padding:9px 12px;font-weight:600;font-size:13px">'+esc(r.m)+' <span class="n" style="font-weight:400">&middot; '+r.y+' kedai ('+r.ok+' target, '+r.baru+' baru)</span></summary>'+
-      '<div style="overflow-x:auto;padding:0 12px 12px"><table style="border-collapse:collapse;font-size:13px;width:100%"><thead><tr style="background:var(--soft,#f3f6f4)"><th style="'+tl+'">Nama kedai</th><th style="'+tc+'">Keterangan</th><th style="'+tc+'">Pertama Y</th></tr></thead><tbody>'+
-      a.map(x=>'<tr><td style="'+tl+'">'+esc(x[1])+'</td><td style="'+tc+'">'+(x[4]?'<span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600">Baru</span>':'Target')+'</td><td style="'+tc+'">'+esc(tg(x[3]))+'</td></tr>').join('')+'</tbody></table></div></details>';
+    const nb=L.filter(x=>x[2]===r.m).sort((x,y)=>(y[3]>x[3]?1:y[3]<x[3]?-1:0)||x[1].localeCompare(y[1]));
+    const bl=B.filter(x=>x[0]===r.m).sort((x,y)=>x[1].localeCompare(y[1]));
+    if(!nb.length&&!bl.length)return '';
+    const rowH=(nama,ket,info)=>'<tr><td style="'+tl+'">'+esc(nama)+'</td><td style="'+tc+'">'+ket+'</td><td style="'+tc+'">'+esc(info)+'</td></tr>';
+    return '<details style="margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)"><summary style="cursor:pointer;padding:9px 12px;font-weight:600;font-size:13px">'+esc(r.m)+' <span class="n" style="font-weight:400">&middot; '+nb.length+' kedai baru, '+bl.length+' target belum Y</span></summary>'+
+      '<div style="overflow-x:auto;padding:0 12px 12px"><table style="border-collapse:collapse;font-size:13px;width:100%"><thead><tr style="background:var(--soft,#f3f6f4)"><th style="'+tl+'">Nama kedai</th><th style="'+tc+'">Keterangan</th><th style="'+tc+'">Pertama Y / Kota-Kab</th></tr></thead><tbody>'+
+      nb.map(x=>rowH(x[1],chip('Baru','#fef3c7','#92400e'),tg(x[3]))).join('')+
+      bl.map(x=>rowH(x[1],chip('Target belum Y','#e5e7eb','#374151'),x[2])).join('')+'</tbody></table></div></details>';
   };
   box.innerHTML='<h3 style="font-size:15px;margin:0 0 4px">Tukar Sachet &middot; '+esc(mlab(T.month))+'</h3>'+
     '<p class="note">Dihitung dari kolom <b>Peserta Loyalty Sachet</b> di sheet Call (MDS PIC Imadur, tanpa Gorontalo), dicatat sejak '+esc(tg(T.from))+'. '+
@@ -162,7 +166,7 @@ function renderTukar(){
     R.map(r=>'<tr><td style="'+tl+';font-weight:600">'+esc(r.m)+'</td><td style="'+tc+'">'+r.tgt+'</td><td style="'+tc+'">'+r.ok+'</td><td style="'+tc+'">'+r.baru+'</td><td style="'+tc+';font-weight:600">'+r.y+'</td><td style="'+tc+'">'+plus(r.add)+'</td></tr>').join('')+
     '<tr style="font-weight:700;background:var(--soft,#f3f6f4)"><td style="'+tl+'">TOTAL</td><td style="'+tc+'">'+sum('tgt')+'</td><td style="'+tc+'">'+sum('ok')+'</td><td style="'+tc+'">'+sum('baru')+'</td><td style="'+tc+'">'+sum('y')+'</td><td style="'+tc+'">'+plus(sum('add'))+'</td></tr>'+
     '</tbody></table></div>'+
-    '<h4 style="font-size:14px;margin:18px 0 4px">Daftar kedai per MDS</h4><p class="note" style="margin:0 0 6px">Klik nama MDS untuk melihat kedainya. <b>Baru</b> = tidak ada di daftar target.</p>'+
+    '<h4 style="font-size:14px;margin:18px 0 4px">Daftar kedai per MDS</h4><p class="note" style="margin:0 0 6px">Klik nama MDS untuk melihat kedainya. <b>Baru</b> = kedai Y yang tidak ada di daftar target. <b>Target belum Y</b> = kedai di daftar target yang belum Y.</p>'+
     R.map(detail).join('');
 }
 function renderGuide(){

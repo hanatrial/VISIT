@@ -258,9 +258,11 @@ function buildTukarSachet(allLive,cm,regIn,stat){
   for(const t of tgt)get(al(t[0])).tgt++;
   const list=[];
   for(const [k,v] of Object.entries(reg)){const m=v[1],p=get(m),inT=tset.has(nm(v[0]));p.y++;if(inT)p.ok++;else p.baru++;if(v[3]===cm)p.add++;list.push([k,v[0],v[1],v[2],inT?0:1]);}
+  const yset=new Set(Object.values(reg).map(v=>nm(v[0])));
+  const belum=tgt.filter(t=>!yset.has(nm(t[2]))).map(t=>[al(t[0]),t[2],t[1]]);   // target yang belum Y: [mds, nama, kab/kota]
   const rows=Object.values(per).filter(p=>p.tgt||p.y).sort((a,b)=>b.y-a.y||a.m.localeCompare(b.m));
   const ds=list.map(x=>x[3]).sort();
-  return{month:cm,from:ds[0]||null,to:ds.length?ds[ds.length-1]:null,rows,list};
+  return{month:cm,from:ds[0]||null,to:ds.length?ds[ds.length-1]:null,rows,list,belum};
 }
 /* Pasar: kedai ber-order dalam radius 800 m dari titik pusat pasar (semua MDS digabung), dua bulan terakhir (bulan berjalan + bulan lalu).
    Satu pasar dicatat ke satu MDS, yaitu yang kedai ordernya terbanyak di radius itu. Daftar pasar = stat.pasar (insight-static.json). */
