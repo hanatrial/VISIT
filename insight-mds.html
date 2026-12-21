@@ -91,6 +91,13 @@ table.chg td{min-width:0;padding:5px 8px;text-align:right;background:transparent
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
 let D,jarMap=null;
+/* Area: Sulawesi Selatan (PIC Imadur) dan Bone (Andi Reski) dipisah di semua toggle */
+const AREA_BONE=['Andi Reski'];let areaSel='sul';try{areaSel=localStorage.getItem('insight-area')==='bone'?'bone':'sul';}catch(e){}
+const inArea=m=>areaSel==='bone'?AREA_BONE.includes(m):!AREA_BONE.includes(m);
+const areaBar=()=>'<div class="chips abar" style="margin:0 0 12px"><span class="n">Area:</span>'+[['sul','Sulawesi Selatan'],['bone','Bone (Andi Reski)']].map(a=>'<button class="chip" data-a="'+a[0]+'" aria-pressed="'+(areaSel===a[0])+'">'+a[1]+'</button>').join('')+'</div>';
+function areaBind(box,fn){box.querySelectorAll('.abar .chip').forEach(b=>b.onclick=()=>{areaSel=b.dataset.a;try{localStorage.setItem('insight-area',areaSel);}catch(e){}box.dataset.done='';fn();});}
+const areaKosong=nama=>'<p class="note">Belum ada '+nama+' yang ditetapkan untuk area Bone. '+nama.charAt(0).toUpperCase()+nama.slice(1)+' saat ini hanya untuk wilayah Sulawesi Selatan (PIC Imadur).</p>';
+
 const PALET=['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#008080','#9a6324','#f032e6'];
 const fmt=d=>new Date(d+'T00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
 function init(){
@@ -135,12 +142,6 @@ Object.keys(D.prov).forEach((prov,pi)=>{
 renderPasar();
 setView((()=>{try{return (v=>v==='pasar'||v==='jarang'||v==='visit'||v==='absen'||v==='guide'||v==='tukar'?v:'insight')(localStorage.getItem('insight-view'));}catch(e){return 'insight';}})());
 /* Pasar: tampilan sendiri di awal halaman (tombol Insight MDS | Pasar). Satu pasar = satu MDS (yang kedai ordernya terbanyak); filter MDS seperti di Insight MDS. */
-/* Area: Sulawesi Selatan (PIC Imadur) dan Bone (Andi Reski) dipisah di semua toggle */
-const AREA_BONE=['Andi Reski'];let areaSel='sul';try{areaSel=localStorage.getItem('insight-area')==='bone'?'bone':'sul';}catch(e){}
-const inArea=m=>areaSel==='bone'?AREA_BONE.includes(m):!AREA_BONE.includes(m);
-const areaBar=()=>'<div class="chips abar" style="margin:0 0 12px"><span class="n">Area:</span>'+[['sul','Sulawesi Selatan'],['bone','Bone (Andi Reski)']].map(a=>'<button class="chip" data-a="'+a[0]+'" aria-pressed="'+(areaSel===a[0])+'">'+a[1]+'</button>').join('')+'</div>';
-function areaBind(box,fn){box.querySelectorAll('.abar .chip').forEach(b=>b.onclick=()=>{areaSel=b.dataset.a;try{localStorage.setItem('insight-area',areaSel);}catch(e){}box.dataset.done='';fn();});}
-const areaKosong=nama=>'<p class="note">Belum ada '+nama+' yang ditetapkan untuk area Bone. '+nama.charAt(0).toUpperCase()+nama.slice(1)+' saat ini hanya untuk wilayah Sulawesi Selatan (PIC Imadur).</p>';
 function renderTukar(){
   const box=document.getElementById('tks');if(!box)return;
   const T=D.tukar;
