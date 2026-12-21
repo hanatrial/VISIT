@@ -142,42 +142,41 @@ function renderGuide(){
   const chips=a=>'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+a.map(x=>'<span style="padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--soft,#f3f6f4);font-size:13px">'+esc(x)+'</span>').join('')+'</div>';
   const card='background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px';
   const rule=t=>'<li style="margin:6px 0">'+t+'</li>';
+  const sec=(t,items,extra)=>'<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">'+t+'</h4><ul style="margin:0;padding-left:20px">'+items.map(rule).join('')+'</ul>'+(extra||'')+'</div>';
   box.innerHTML='<h3 style="font-size:15px;margin:0 0 10px">Guideline MDS</h3>'+
-    '<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">1. Jam kerja</h4><ul style="margin:0;padding-left:20px">'+
-      rule('Call pertama <b>maksimal jam 09:00</b> pagi.')+
-      rule('Call terakhir harus <b>di atas jam 16:30</b>.')+
-      rule('Pada dasarnya fleksibel di lapangan, tetapi jam kerja minimal <b>9 jam</b>.')+
-    '</ul></div>'+
-    '<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">2. Visit outlet</h4><ul style="margin:0;padding-left:20px">'+
-      rule('Toko-toko <b>pareto wajib divisit 2x</b>.')+
-      rule('<b>Display WOW wajib divisit 1x</b>.')+
-      rule('Jika ada barang yang kosong, <b>langsung tag sales</b>.')+
-    '</ul>'+
-    '<div style="margin-top:14px"><b style="font-size:13px">BCP</b>'+chips(BCP)+'</div>'+
-    '<div style="margin-top:14px"><b style="font-size:13px">BSP</b>'+chips(BSP)+'</div></div>'+
-    '<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">3. Blitz</h4><ul style="margin:0;padding-left:20px">'+
-      rule('Blitz dalam 1 minggu hanya <b>1x</b>, supaya kerja reguler tetap jalan.')+
-      rule('Jadi dalam 1 bulan hanya <b>4 atau 5 kali</b>.')+
-      rule('Khusus untuk <b>area pengembangan, titik keramaian, atau area sulit yang belum pernah tergarap</b>.')+
-    '</ul></div>'+
-    '<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">4. Pemasangan spanduk</h4><ul style="margin:0;padding-left:20px">'+
-      rule('Jangan semua operator dipasangi spanduk. Utamakan operator dengan item <b>NutriSari/HILO yang mendominasi</b>, atau setidaknya <b>7 rasa NS/HILO campur</b>, dan spanduk harus <b>terlihat secara display</b>.')+
-      rule('Usahakan pemasangan <b>sendiri, jangan berdua</b>.')+
-      rule('Kalau terpaksa berdua, pastikan <b>extra call di hari yang sama</b> atau <b>bayar utang call di hari-hari berikutnya</b>, karena berdua mengganggu produktivitas di hari tersebut untuk keduanya.')+
-      rule('Pemasangan <b>maksimal 2 minggu setelah spanduk diambil</b>.')+
-      rule('Jika sudah diminta realisasi, spanduk harus sudah siap difoto <b>secara fisik saja, tanpa display</b>.')+
-      rule('Spanduk <b>toko</b> juga bisa dipasang jika <b>item kita mendominasi</b>. Tawarkan saja ke toko yang sedang divisit.')+
-    '</ul></div>'+
-    '<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">5. KPI MDS</h4><p style="margin:0 0 6px;font-size:13px"><b>KPI Reguler + Project Makassar</b></p><ul style="margin:0;padding-left:20px">'+
-      rule('<b>50 RO 3 Varian baru</b>.')+
-      rule('Pengembangan <b>kecamatan / area jarang divisit</b>.')+
-      rule('Pengembangan <b>Pasar / Titik Keramaian</b>.')+
-    '</ul></div>'+
-    '<div style="'+card+'"><h4 style="margin:0 0 6px;font-size:14px">6. Pengambilan nota</h4><ul style="margin:0;padding-left:20px">'+
-      rule('Wajib <b>cash</b>, tidak boleh ngutang.')+
-      rule('Wajib <b>langsung input</b>, jangan sampai kena mention oleh Mba Jhenny di grup MDS Sulawesi.')+
-      rule('Toko-tokonya langsung tembak saja ke sales: kebutuhannya berapa. <b>Tag sales di grup</b>.')+
-    '</ul></div>';
+    sec('1. Jam kerja',[
+      'Call pertama dilakukan <b>paling lambat pukul 09:00</b>.',
+      'Call terakhir dilakukan <b>setelah pukul 16:30</b>.',
+      'Jam kerja bersifat fleksibel menyesuaikan kondisi di lapangan, dengan syarat <b>minimal 9 jam kerja</b>.'])+
+    sec('2. Visit outlet',[
+      'Toko pareto <b>wajib divisit 2x</b>.',
+      '<b>Display WOW wajib divisit 1x</b>.',
+      'Jika ada barang yang kosong, <b>segera tag sales</b>.'],
+      '<div style="margin-top:14px"><b style="font-size:13px">BCP</b>'+chips(BCP)+'</div>'+
+      '<div style="margin-top:14px"><b style="font-size:13px">BSP</b>'+chips(BSP)+'</div>')+
+    sec('3. Blitz',[
+      'Blitz hanya dilakukan <b>1x dalam seminggu</b> agar pekerjaan reguler tetap bisa dikerjakan.',
+      'Dengan begitu, dalam sebulan blitz hanya <b>4 atau 5 kali</b>.',
+      'Blitz khusus untuk <b>area pengembangan, titik keramaian, atau area sulit yang belum pernah tergarap</b>.'])+
+    sec('4. Pemasangan spanduk',[
+      'Tidak semua operator perlu dipasangi spanduk. Prioritaskan operator yang item <b>NutriSari/HILO-nya mendominasi</b>, atau <b>minimal 7 rasa NS/HILO campur</b>, dan spanduk harus <b>terlihat jelas sebagai display</b>.',
+      'Usahakan pemasangan dilakukan <b>sendiri, tidak berdua</b>.',
+      'Jika terpaksa berdua, pastikan melakukan <b>extra call di hari yang sama</b> atau <b>mengganti call yang hilang di hari-hari berikutnya</b>, karena pemasangan berdua mengurangi produktivitas keduanya di hari tersebut.',
+      'Pemasangan dilakukan <b>paling lambat 2 minggu setelah spanduk diambil</b>.',
+      'Jika realisasi sudah diminta, spanduk harus sudah siap difoto <b>secara fisik saja, tanpa display</b>.',
+      'Spanduk <b>toko</b> juga boleh dipasang jika <b>item kita mendominasi</b>. Tawarkan ke toko yang sedang divisit.'])+
+    sec('5. KPI MDS',[
+      '<b>50 RO 3 Varian baru</b>.',
+      'Pengembangan <b>kecamatan / area jarang divisit</b>.',
+      'Pengembangan <b>pasar / titik keramaian</b>.'],
+      '')+
+    sec('6. Pengambilan nota',[
+      'Pembayaran wajib <b>cash</b>, tidak boleh utang.',
+      'Wajib <b>langsung diinput</b>, jangan sampai di-mention oleh Mba Jhenny di grup MDS Sulawesi.',
+      'Sampaikan langsung ke sales kebutuhan tiap toko (berapa banyak) dan <b>tag sales di grup</b>.']);
+  // judul KPI: KPI Reguler + Project Makassar
+  const k=[...box.querySelectorAll('h4')].find(x=>x.textContent.startsWith('5.'));
+  if(k)k.insertAdjacentHTML('afterend','<p style="margin:0 0 6px;font-size:13px"><b>KPI Reguler + Project Makassar</b></p>');
 }
 function renderAbsen(){
   const box=document.getElementById('abs');if(!box)return;
